@@ -10,12 +10,12 @@ try{
  // Some hosts transparently decompress the model. Do not display a byte
  // total for the compressed file against the decoded transfer.
  const encoded=res.headers.get('content-encoding');
- const total=encoded?0:Number(res.headers.get('content-length'))||23586217;
+ const total=encoded?0:Number(res.headers.get('content-length'))||22964941;
  let read=0,previous=-1;
  const progress=new TransformStream({transform(chunk,sink){
    read+=chunk.byteLength;
    const mb=read/1e6;
-   const pct=Math.min(1,read/(total||23586217));
+   const pct=Math.min(1,read/(total||22964941));
    if(Math.floor(pct*100)!==previous){
      previous=Math.floor(pct*100);
      bar.style.width=(4+pct*52)+'%';

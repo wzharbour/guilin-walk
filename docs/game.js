@@ -32,7 +32,7 @@ const detailFor=id=>sites?.[id]?.description||visits[id]?.task||({
 })[id]||'街景观景点 · 可按 P 拍照';
 const view=$('view'),hint=$('hint'),tag=$('target'),modal=$('overlay'),body=$('body');
 let route=[],routeId='',entryId='',routeOrigin,movieMode=false,filmEntry=false,streetMode=false;
-const streetRoute=['gateBridge','canal','guilinStreet','financeFront','newGate','postgate','turnstile','finance','international','whiteHouse','garden','campusScreen','lawnWalk','redWalk','meet','statue','motto','fieldClock','rostrum','westCorner'];
+const streetRoute=['gateBridge','canal','guilinStreet','financeFront','newGate','postgate','turnstile','finance','international','whiteHouse','campusScreen','lawnWalk','redWalk','meet','statue','motto','rostrum','westCorner','fieldClock','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','xuesiGate','dormLane','camphorCourt','xiangPorch'];
 const movieRoute=['eastArrival','eastPath','auditorium','musicCourt','redPorch','bridgeLight','shoreTree','thirdGlass','newGate','xuesi','runningLane','archiveDoor'];
 const chosenRoute=()=>streetMode?streetRoute:movieMode?movieRoute:route;
 const currentWalk=()=>streetMode?'street':movieMode;
@@ -69,7 +69,7 @@ async function init(){
  sites=Object.fromEntries([...data.sites,...data.pois].map(s=>[s.id,s]));
  stamps=new Set(store.get('stamps',[]).filter(id=>Object.hasOwn(sites,id)));
  target=nextTarget();selected=target||'first';
- const order=['meet','statue','motto','shade','garden','enamel','xuesi','life','lifePlate','westClass','bulletin','eastWing','bowenGate'];
+ const order=['meet','statue','motto','shade','eastWing','bulletin','enamel','life','lifePlate','xuesi','westClass','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','camphorCourt','xiangPorch','xuesiGate','dormLane','bowenGate'];
  route=order.filter(id=>sites[id]?.photo);
  route.push(...data.pois.filter(s=>s.photo&&!route.includes(s.id)).map(s=>s.id));
  // A shared view is a local fragment. Resolve it in the public, LAN and
@@ -101,7 +101,10 @@ async function init(){
    requestAnimationFrame(()=>{clearTimeout(timeout);setTimeout(resolve,0)})
  });
  setup();
- control.camera();world.draw(0,.016,p,state,null);
+ control.camera();
+ await world.prepare();
+ if(graphicsOut||leavingPage)return;
+ world.draw(0,.016,p,state,null);
  if(graphicsOut)return;
  $('loading').hidden=true;$('title').hidden=false;
  requestAnimationFrame(loop);
@@ -246,12 +249,21 @@ const portraitViews={
  whiteHouse:[-32.949,18.866,-34.827,5.071,7.07,86],
  redWalk:[-118.182,-71.537,-144.625,4.624,-55.983,99],
  lawnWalk:[-91.717,-72.727,-122.829,6.77,-61.412,88],
- fieldClock:[-161.712,-71.784,-171.86,3.284,-55.832,54],
+ xuesiGate:[-370.63,-42.938,-370.331,4.431,-56.18,85],
+ dormLane:[-369.483,-65.248,-371.245,4.119,-87.792,88],
+ camphorCourt:[-348.717,-38.981,-389.563,4.192,-31.21,82],
+ xiangPorch:[-415.078,17.419,-414.983,3.065,5.784,78],
+ archiveDoor:[-304,-104.99,-304,6.22,-124,81],
+ fieldClock:[-289.6,-71.85,-298.24,3.208,-56.8,54],
  rostrum:[-227.624,-5.619,-194.732,4.988,13.226,83],
  meet:[-141.13,-70.27,-138.56,1.772,-61.72,79],
  statue:[-134.96,-59.82,-134.94,2.443,-48.51,78],
  motto:[-153.52,-56.782,-151.56,1.457,-50.51,81],
- garden:[-46.529,23.64,-43.252,3.073,11.216,97],
+ garden:[-315.19,-70.724,-325.2,1.82,-83.45,92],
+ archiveBend:[-325.699,-115.544,-296.6,3.885,-116.263,84],
+ firstPath:[-237.94,-113.903,-253.863,2.855,-111.139,84],
+ cedarIsland:[-338.81,-92.751,-339,7.216,-116,88],
+ basketWalk:[-342.863,-38.853,-328.243,3.353,-25.515,89],
  enamel:[-209.149,-72.137,-207.64,2.205,-68.751,78],
  bowenGate:[-373.59,-96.36,-379.11,6.1,-102.94,91],
  life:[-225.055,-69.667,-227,9.052,-89.972,87]
@@ -330,7 +342,7 @@ function room(){
        }
      };
      places('校门与校园生活',gathering.filter(id=>!games.includes(id)&&id!=='class216'));
-     places('从桥头到西操场',streetRoute.filter(k=>!route.includes(k)));
+     places('从桥头到香樟苑',streetRoute.filter(k=>!route.includes(k)));
      places('桂林路商铺',data.shopfronts.map(shop=>shop.spot));
      places('课余活动与自习',gathering.filter(id=>games.includes(id)||id==='class216'));
      places('实景取景点',route);
@@ -412,7 +424,7 @@ function activityMenu(){
  panel('activities','XUHUI    /    课余时光','校园活动');
  const fav=node('div','favTrips');
  const road=button(fav,'桂林路街景',streetWalk);
- road.id='streetTour';node('small','',road,'桥头 · 校门 · 草坪 · 西操场　'+streetRoute.length+' 站');
+ road.id='streetTour';node('small','',road,'桥头 · 一教 · 西操场 · 香樟苑　'+streetRoute.length+' 站');
  const daily=button(fav,'校园生活',life.menu,true);
  node('small','',daily,'骑车 · 逛街 · 食堂点餐 · 取外卖');
  const visit=button(fav,'光影打卡',filmWalk);

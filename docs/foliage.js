@@ -210,12 +210,12 @@ export function park(scene,trees,seeing,texture,slope){
       detail(cam.position,high);twigs(cam.position,high,room);
       for(const {all,active,plane,bare,camphor,redwood,stem} of lod){
         active.length=0;
-        const near=(high?(redwood?72:camphor?56:bare?57:plane?43:46):(redwood?60:bare?36:camphor?36:31))*(room?.76:1);
-        const far=(y>65?2240:high?377:282)**2;
+        const near=(high?(redwood?57:camphor?43:bare?44:plane?37:38):(redwood?42:bare?29:camphor?29:26))*(room?.76:1);
+        const far=(y>65?2240:bare?(high?186:131):high?352:245)**2;
         for(let i=0;i<all.length;i++){
           const u=all[i],d=(x-u[1])**2+(z-u[2])**2+(y-u[3])**2;
           if(d>far)continue;
-          u[8]=d<near*near||!stem?0:bare?1:d>(y<43?(high?123:75):(high?164:98))**2?2:1;
+          u[8]=d<near*near||!stem?0:bare?1:d>(y<43?(high?101:69):(high?164:98))**2?2:1;
           active.push(u)
         }
       }

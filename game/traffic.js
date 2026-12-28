@@ -141,7 +141,7 @@ export function streets(T,scene,data){
     b.tag.position.set(x-.334*cos(a),y+1.173,z+.334*sin(a));b.tag.rotation.set(-Math.PI/2,a,0,'YXZ')
   }
   function riding(x,y,z,yaw){return [x-.227*sin(yaw),y,z-.227*cos(yaw),yaw-Math.PI/2]}
-  function update(dt,eye,p,s,peers){
+  function update(dt,eye,p,s,peers,seeing,high=true){
     localTime+=dt;
     const synced=Number.isFinite(s.epoch),stamp=synced?(s.epoch+performance.now())*.001:0;
     let left=min(.15,dt);
@@ -162,28 +162,45 @@ export function streets(T,scene,data){
     while(left>.000001){const step=min(.035,left);trafficStep(step,p,peers);left-=step}
     const ph=Math.floor(simTime*5);
     if(ph!==phase){phase=ph;updateSignals()}
-    motorEnabled=abs(eye.x)<315||eye.y>40;
+    // Physics and network phase are independent of a car's draw distance.
+    // A reflection pass supplies the union of camera and mirror views.
+    const vehicleRange=eye.y>36?640:high?192:132;
+    const range2=vehicleRange*vehicleRange;
+    motorEnabled=abs(eye.x)<vehicleRange+9;
     lamps.count=shadow.count=0;
     for(const m of batches)m.count=0;
     if(motorEnabled)for(const c of cars){
-      if(eye.y<36&&abs(c.z-eye.z)>300)continue;
+      if((c.x-eye.x)**2+(c.z-eye.z)**2>range2||seeing&&!seeing.sphere(c.x,1,c.z,3.1))continue;
       put(c.mesh,c.x,.067,c.z,c.theta);
       put(shadow,c.x,.085,c.z,0,2.056,4.38,-Math.PI/2);
       if(c.brake)for(const k of [-1,1])put(lamps,c.x+k*.513,.749,c.z+2.303*c.side,c.theta)
     }
-    for(const m of batches){m.visible=!!m.count;m.instanceMatrix.needsUpdate=true}
+    for(const m of batches){
+      m.visible=m.count>0;
+      if(m.count)m.instanceMatrix.needsUpdate=true
+    }
     if(bikes.length){
       const rental=bikes[0].mesh;
+      rental.count=0;
+      const bikeRange=eye.y>35?235:high?83:57;
       for(const b of bikes){
         const local=s.ride===b;
         let obs=null;
         if(!local&&peers?.size)for(const o of peers.values())if(o.mode==='bike'&&o.bike===b.id){obs=o;break}
-        const [x,y,z,a]=local?riding(p.x,p.y,p.z,p.dir):obs?riding(obs.x,obs.y,obs.z,obs.dir):[b.x,b.y,b.z,b.t];
-        renderBike(b,x,y,z,a,b.id);
-        b.tag.visible=hypot(x-eye.x,z-eye.z)<12;b.busy=!!obs;
-        if(hypot(eye.x-x,eye.z-z)<84)put(shadow,x,y+.03,z,a,1.514,.213,-Math.PI/2)
+        let x=b.x,y=b.y,z=b.z,a=b.t;
+        if(local||obs){
+          const rider=local?p:obs;
+          [x,y,z,a]=riding(rider.x,rider.y,rider.z,rider.dir)
+        }
+        b.busy=!!obs;
+        const d2=(x-eye.x)**2+(z-eye.z)**2;
+        b.tag.visible=d2<144;
+        if(d2>bikeRange*bikeRange||seeing&&!seeing.sphere(x,y+.64,z,1.74))continue;
+        renderBike(b,x,y,z,a,rental.count++);
+        if(d2<7056)put(shadow,x,y+.03,z,a,1.514,.213,-Math.PI/2)
       }
-      rental.instanceMatrix.needsUpdate=true
+      rental.visible=rental.count>0;
+      if(rental.count)rental.instanceMatrix.needsUpdate=true
     }
     shadow.instanceMatrix.needsUpdate=lamps.instanceMatrix.needsUpdate=true;
   }

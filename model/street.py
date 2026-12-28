@@ -248,7 +248,7 @@ def bus(x,z,side=1,y=.045):
     t('43  '+route,1.329,2.267,-1.915,2.04,.231,_led,_pi/2)
     a.hit(0,0,2.595,11.953,3.25)
 
-def car(x,z,side=1,seed=0,y=.045):
+def car(x,z,side=1,seed=0,y=.045,collide=True):
     """Modern sedan with sloping glass, door gaps, recessed wheels and mirrors."""
     a=_StreetItem(x,z,side,y)
     b,l,t=a.b,a.l,a.sign
@@ -286,7 +286,7 @@ def car(x,z,side=1,seed=0,y=.045):
     b(_pane,0,1.451,.282,1.05,.009,.741)
     for zz in (-2.361,2.32):
         b('#559e98' if seed%3 else '#1c5b96',0,.422,zz,.38,.116,.022)
-    a.hit(0,0,1.904,4.707,1.56)
+    if collide:a.hit(0,0,1.904,4.707,1.56)
 
 def _bicycle(x,z,s,y,rng):
     a=_StreetItem(x,z,s,y)

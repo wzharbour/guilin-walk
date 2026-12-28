@@ -174,7 +174,7 @@ export function decorate(scene,data,seeing){
    for(const mat of tex.values())mat.color.setRGB(.935-night*.17,.913-night*.247,.859-night*.31);
    for(const {m,blocks,mode,box} of fittings){
      const street=mode==='street'||mode==='parked'||mode==='flora';
-     const maxR=mode==='glass'?176:street?(high?70:44):s.inside?.dining?(high?58:39):s.inside?(high?33:25):(high?17:12);
+     const maxR=mode==='glass'?166:mode==='flora'?(high?45:30):street?(high?59:40):s.inside?.dining?(high?58:39):s.inside?(high?33:25):(high?17:12);
      if(box.distanceToPoint(eye)>maxR){m.visible=false;continue}
      let n=0,changed=false;
      for(let j=0;j<blocks.length;j++){

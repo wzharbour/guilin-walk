@@ -178,7 +178,7 @@ def lobby(key,title,x,z,w,d):
         for s in (-1,1):
             for r in range(2):
                 for i in range(2):shelving(x+s*(3.81+i*2.86),z-5.7-r*4.67)
-            fern(x+s*8,z-12.45)
+            fern(x+s*(w*.5-1.064 if key=='archives' else 8),z-12.45)
         table(x,z-10.06,3.83,1.55)
         for k in [-1,1]:
             box('#fcf1d5',x+.34*k,.9,z-10.1,.67,.06,.91)

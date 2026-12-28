@@ -248,6 +248,9 @@ function surface(mode){
 }
 // A pair of sliding doors shares two geometries and one vertex-colour
 // material. Handles, muntins and the two face panels move as one leaf.
+const porchGlass=new T.MeshLambertMaterial({color:0x93b5b8,transparent:true,opacity:.17,side:T.DoubleSide,depthWrite:false});
+porchGlass.forceSinglePass=true;
+const porchPane=new T.PlaneGeometry(1.69,2.659);
 const doorCache=new Map(),doorFinish=new T.MeshLambertMaterial({vertexColors:true});
 function doorLeaf(hall,k){
   const key=(hall?'hall':'regular')+k;
@@ -263,6 +266,17 @@ function doorLeaf(hall,k){
     }
     for(const id of unit.index.array)indices.push(base+id);
   }
+  if(hall==='canteen'){
+    const rim=C(0x384245), band=C(0xb03c32), silver=C(0xcdd2cb);
+    for(const s of [-1,1]){
+      rect(.874*s,1.754,0,.053,2.824,.066,rim);
+      rect(0,1.751+s*1.366,0,1.78,.101,.071,rim);
+      rect(-.696*k,1.577,.106*s,.048,.621,.042,silver);
+      for(const t of [-1,1])rect(-.696*k,1.577+t*.281,.06*s,.045,.043,.114,silver);
+    }
+    rect(0,1.842,0,1.721,.081,.016,band);
+    rect(0,1.914,0,1.721,.017,.016,silver);
+  }else{
   rect(0,1.54,0,1.8,3.08,.145,bronze);
   for(const f of [-1,1]){
     rect(0,1.89,f*.085,1.48,1.99,.06,pane);
@@ -271,6 +285,7 @@ function doorLeaf(hall,k){
     for(const j of [-1,0,1])rect(j*.37,1.89,f*.14,.052,1.99,.049,bronze);
     rect(0,2.42,f*.142,1.49,.06,.06,bronze);
     rect(-.68*k,1.35,f*.22,.073,.8,.081,handle);
+  }
   }
   unit.dispose();
   const g=new T.BufferGeometry();
@@ -281,7 +296,13 @@ function doorLeaf(hall,k){
 function makeDoor(scene,s){
   const root=new T.Group();root.position.set(s.x,0,s.z);root.rotation.y=s.angle||0;scene.add(root);
   const leaves=[-1,1].map(k=>{
-    const panel=doorLeaf(s.hall,k);panel.receiveShadow=true;root.add(panel);
+    const canteen=s.id==='canteen'||s.hall==='canteen';
+    const panel=doorLeaf(canteen?'canteen':s.hall,k);
+    if(canteen){
+      const pane=new T.Mesh(porchPane,porchGlass);pane.position.y=1.76;
+      panel.add(pane);panel.position.z=.185;
+    }
+    panel.receiveShadow=true;root.add(panel);
     panel.position.x=.9*k;
     return panel;
   });
@@ -384,6 +405,7 @@ export async function makeWorld(view,data,progress){
   const skyDay=C(0xc5dcf0),skyDusk=C(0xf6b897),sunDay=C(0xfff1d4),sunDusk=C(0xff995f),hemiDay=C(0xddefff),hemiDusk=C(0xffcab6);
   const target=new T.Vector3(4000,0,4000);
   const doorObjects=Object.values(doors);
+  const paintList=Object.entries(mats).filter(([key])=>interiorModes.has(key)||key==='glass');
   let lastLight=-4,high=true,range=0;
   function resize(){
     // Cap the drawn area on HiDPI screens. The drawing buffer stays fixed
@@ -436,6 +458,57 @@ export async function makeWorld(view,data,progress){
   }));
   pad.rotation.x=-Math.PI/2;pad.visible=false;pad.name='降落位置';scene.add(pad);
   return {scene,renderer,camera,actor,doors,traffic,projectPeer,positionHud,keyboard,page:archive.page,
+    async prepare(){
+      // Finish compiling even the temporarily hidden classroom, sports and
+      // dining materials while the progress card is still on screen.
+      // The linear reflection target uses a second shader variant. Compiling
+      // only the display variant would block the first approach to the water.
+      const gl=renderer.getContext();
+      try{
+        renderer.setRenderTarget(reflection);
+        await renderer.compileAsync(scene,camera)
+      }finally{renderer.setRenderTarget(null)}
+      if(gl.isContextLost())return;
+      await renderer.compileAsync(scene,camera);
+      if(gl.isContextLost())return;
+      // Shader linking alone leaves first-use vertex uploads and driver
+      // pipelines to the next camera turn. Submit one clipped pass containing
+      // the static batches and one sample of each other material variant.
+      const restore=[],seen=new Set(),ranges=new Map();
+      const pending=renderer.shadowMap.needsUpdate;
+      try{
+        scene.traverse(m=>{
+          if(!m.isMesh||!m.visible||!m.geometry?.attributes.position)return;
+          const g=m.geometry,material=m.material;
+          const kind=m.isBatchedMesh?'batch':m.isInstancedMesh?'copies':'mesh';
+          const key=kind+':'+material.id+':'+(g.attributes.color?.itemSize||0);
+          restore.push([m,m.frustumCulled]);
+          if(!m.isBatchedMesh&&seen.has(key)){m.visible=false;return}
+          seen.add(key);
+          m.frustumCulled=false;
+          if(!m.isBatchedMesh&&!ranges.has(g)){
+            ranges.set(g,{...g.drawRange});g.setDrawRange(0,3)
+          }
+        });
+        renderer.shadowMap.needsUpdate=false;
+        renderer.setScissor(0,0,1,1);renderer.setScissorTest(true);
+        const skipped=mirrorSkip.filter(o=>o.visible);
+        for(const m of skipped)m.visible=false;
+        reflection.scissorTest=true;reflection.scissor.set(0,0,1,1);
+        try{
+          renderer.setRenderTarget(reflection);renderer.render(scene,camera)
+        }finally{
+          renderer.setRenderTarget(null);reflection.scissorTest=false;
+          for(const m of skipped)m.visible=true
+        }
+        renderer.render(scene,camera);
+      }finally{
+        renderer.setScissorTest(false);
+        renderer.shadowMap.needsUpdate=pending;
+        for(const [m,culled] of restore){m.frustumCulled=culled;m.visible=true}
+        for(const [g,r] of ranges)g.setDrawRange(r.start,r.count)
+      }
+    },
     quality(hi){high=hi; renderer.shadowMap.enabled=hi;renderer.shadowMap.needsUpdate=true;resize()},
     draw(t,dt,p,s,goal){
       time.value=t;
@@ -447,16 +520,14 @@ export async function makeWorld(view,data,progress){
       const inStudy=!!s.inside&&!s.drone;
       hemi.intensity=(inStudy?2.09:1.31)-(inStudy?.41:.528)*night;sun.intensity=3.49-.87*night;
       hemi.groundColor.setRGB(inStudy?.865:.482,inStudy?.791:.523,inStudy?.653:.64);
-      for(const [key,m] of Object.entries(mats)){
+      for(const [key,m] of paintList){
         if(key==='lighting')m.emissive.setScalar(.66+night*.28);
-        if(interiorModes.has(key)&&key!=='lighting')m.emissive.setRGB(.024+night*.052,.019+night*.039,.014+night*.024);
+        if(interiorModes.has(key)&&key!=='lighting')m.emissive.setRGB(.037+night*.052,.026+night*.039,.014+night*.024);
         if(key==='glass')m.opacity=inStudy?.161:.846;
       }
       const eye=camera.position;
 
       for(const d of doorObjects)d.root.visible=d.root.position.distanceToSquared(eye)<(high?136:95)**2;
-      traffic.update(dt,eye,s.localPlayer||p,s,s.peers);
-      street(t,dt,eye,s.localPlayer||p,s.peers);
       const survey=eye.y>70;
       const body=!!(s.active&&s.fp&&!s.drone&&!s.clean&&!s.photoFov&&s.mode!=='piano'&&dt>0);
       if(body&&!first)first=makeFirstPerson(T,scene,camera,p.color);
@@ -516,6 +587,8 @@ export async function makeWorld(view,data,progress){
         sun.shadow.updateMatrices(sun);sunClip=sun.shadow.getFrustum()
       }
       seeing.begin(camera,reflective,sunClip);
+      traffic.update(dt,eye,s.localPlayer||p,s,s.peers,seeing,high);
+      street(t,dt,eye,s.localPlayer||p,s.peers);
       updateBlocks(camera,s,high);updateTrees(camera,high,!!inStudy);archive.update(t,camera,s,night,high);
       if(reflective){
         mirrorTime=t;mirrorLight=night;oldEye.copy(eye);oldLook.copy(camera.quaternion);

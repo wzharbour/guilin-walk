@@ -36,6 +36,7 @@ def footprint(oid,name,storeys,use,ring):
     lo=np.min(ring,0);hi=np.max(ring,0); x,z=map(float,(lo+hi)*.5)
     w,d=map(float,hi-lo)
     zone=precinct(x,z);key=oid-863132000
+    if key==757:return xuesiHouses()
     campus=zone!=district
     name=name.replace('上海师范大学','') if name else ''
     name=buildingNames.get(key,name)
@@ -156,7 +157,7 @@ def footprint(oid,name,storeys,use,ring):
                 label(name,tx+uz*1.88,3.28,tz-ux*1.88,5.51,.485,'#ffecb1',atan2(uz,-ux))
 def famous():
     firstHall(-227,-90)
-    public('archives','档案馆',-304,-124,38,16,3,'normal',True,'#ab5f45')
+    archiveFront()
     diningWest()
     public('wenyuan','文苑楼',160,-144,46,16,10,'tower',False,'#a45642')
     group('文苑楼 · 竖向石材与连拱',east,'wall')

@@ -52,12 +52,13 @@ for side in [-1,1]:
     for j in range(2):
         bench(-227+side*(16+4*j),-81.19);hit(-227+side*(16+4*j),-81.19,2,.74,1.2)
 for s in data['sites'][1:5]:
+    if s['id'] in ('archives','canteen'):continue
     x,z=s['x'],s['z']
     for i in (-1,1):
         planter(x+i*7.59,z+4.8,5,298);hit(x+i*7.59,z+4.8,5,1.32,.72)
         lamp(x+i*4.96,z+6.17);data['lamps'].append([x+i*4.96,z+6.17]);hit(x+i*4.96,z+6.17,.32,.32,3.7)
         bench(x+i*6.78,z+6.37);hit(x+i*6.78,z+6.37,2,.7,.92)
-for x,z in [(-326,-83),(-125,-85),(44,-93),(98,-92),(131,-89),(157,-85),(182,-81),(-121,96),(-179,97),(-321,95),(208,39),(169,49)]:
+for x,z in [(-125,-85),(44,-93),(98,-92),(131,-89),(157,-85),(182,-81),(-121,96),(-179,97),(-321,95),(208,39),(169,49)]:
     if x!=208:lamp(x,z);data['lamps'].append([x,z]);hit(x,z,.31,.31,4.1)
 # Northern riverside path and a second historic gate opening on the west.
 group('漕河泾港 · 滨河步道',terrain,'road')

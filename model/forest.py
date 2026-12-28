@@ -87,7 +87,7 @@ def reconcileAvenue():
     obstacles.extend([(-29.346,58.93,6.89,33.64),(-59.8,38.1,3.51,2.45),(-19,-95.97,1.8,4.38),(-19,-74,1.8,4.362),(-30.11,-74.141,1.882,1.96),(-33.14,-78.315,4.4,2.67),(-19,-85,1.7,7.7),(-191.975,13,3.6,22.01),(-191.975,13,5.55,11.21)])
     for i,(x,z,kind,s,a) in enumerate(trees):
         ix=treeCollider[i]
-        test=(-332<x<-6 and -134<z<2) or (-109<x<55 and -215<z<147) or (18<x<40 and -207<z<248) or (-205<x<-180 and -53<z<53)
+        test=(-460<x<-6 and -154<z<34) or (-109<x<55 and -215<z<147) or (18<x<40 and -207<z<248) or (-205<x<-180 and -53<z<53)
         if test:
             radius={'截干梧桐':6.12,'香樟':11.95,'水杉':4.58,'常绿':6.43,'梧桐':8.39,'樱花':4.87,'雪松':4.572,'垂柳':5.63}[kind]
             distance=min(hypot(max(0,abs(x-u)-w),max(0,abs(z-v)-d)) for u,v,w,d in obstacles)
@@ -110,7 +110,7 @@ def reconcileAvenue():
     print('Cleared invalid planting sites:',len(toDrop))
     return kept,extents
 ids=set(treeCollider)
-fieldObstacles=[c for j,c in enumerate(data['colliders']) if j not in ids and .4<c[4]<5.89 and c[0]>-332 and c[0]<55 and -220<c[1]<150 and (c[2]>.16 or c[3]>.16)]
+fieldObstacles=[c for j,c in enumerate(data['colliders']) if j not in ids and .4<c[4]<5.89 and c[0]>-460 and c[0]<55 and -220<c[1]<150 and (c[2]>.16 or c[3]>.16)]
 trees,horizontal=reconcileAvenue()
 # Set the opening in the pavement only once a tree has survived all setbacks.
 group('学思西路 · 梧桐树池',walkZone,'paving')

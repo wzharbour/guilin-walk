@@ -37,6 +37,9 @@ def write_scene():
         if batch:m=np.eye(4,dtype=np.float32)
         pos=v.reshape(-1,3)@m[:3,:3].T + m[:3,3]
         pos=pos[:,[0,2,1]];pos[:,2]*=-1
+        # Keep positions on a 0.244 mm grid in the downloadable copy only.
+        # The maximum error per axis is 0.122 mm. Blender keeps its precision.
+        np.rint(pos*4096,out=pos);pos*=1/4096
         cols=np.asarray([tuple(a.diffuse_color) if a else (1,1,1,1) for a in me.materials] or [(1,1,1,1)])
         color=np.repeat(np.round(cols[mat]*255).clip(0,255).astype('uint8'),3,axis=0)
         a=add(pos[idx],5126,'VEC3',min=pos.min(0).tolist(),max=pos.max(0).tolist())

@@ -4,7 +4,7 @@ export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function steps(data,world,p,state){
  const doors=Object.values(world.doors);
  const keys=new Set();
- const widths={first:24,archives:38,canteen:39,wenyuan:46,theatre:32};
+ const widths={first:24,archives:16.6,canteen:39,wenyuan:46,theatre:32};
  const halls=(data.halls||[]).map(h=>({...h,c:cos(h.angle),s:sin(h.angle),dining:true}));
  const hallAt=(x,z)=>halls.find(h=>{
     const a=x-h.x,b=z-h.z;
@@ -21,7 +21,7 @@ export function steps(data,world,p,state){
  const balcony=(x,z,h)=>abs(x+227)<8.8&&z> -90&&z< -86.33&&levelOf(h)===1;
  const shops=(data.shopfronts||[]).map((q,i)=>({...q,shop:true,id:'localShop'+i}));
  const shopAt=(x,z)=>x> -29&&x< -19.53&&shops.find(q=>x>q.front[0]-q.depth&&abs(z-q.front[1])<q.width/2);
- const indoor=(x,z,h=.05)=>inHall(x,z)||balcony(x,z,h)?first:inLecture(x,z)?{id:'auditorium',name:'109 阶梯教室'}:inGym(x,z)?{id:'gym',name:'西部羽毛球馆'}:shopAt(x,z)||hallAt(x,z)||ordinary.find(s=>z<s.z&&z>s.z-s.depth&&abs(x-s.x)<widths[s.id]/2);
+ const indoor=(x,z,h=.05)=>inHall(x,z)||balcony(x,z,h)?first:inLecture(x,z)?{id:'auditorium',name:'109 阶梯教室'}:inGym(x,z)?{id:'gym',name:'西部羽毛球馆'}:shopAt(x,z)||hallAt(x,z)||ordinary.find(s=>z<s.z&&z>s.z-s.depth&&abs(x-s.x)<(s.width||widths[s.id])/2);
  const floorInfo=(x,z,y)=>{
    let level=levelOf(y);
    const zone=data.zones.find(k=>k.level===level&&abs(x-k.x)<k.w/2&&abs(z-k.z)<k.d/2);
@@ -93,6 +93,28 @@ export function steps(data,world,p,state){
    if(x>=-318&&x<=-151.09&&z>=-79.222&&z<=-76.695&&(x< -236.4||x> -217.52))return .154;
    if(abs(x+227)<33&&z>=-84.114&&z< -79.222&&abs(x+227)>9.317)return .165;
    if(x>=-320&&x<=-149&&z>=-76.75&&z< -69.198)return .061;
+   if(x< -286&&x> -454){
+     if(x< -395&&z> -40&&z<15){
+       for(const [cx,cz,a] of data.mealPorches||[]){
+         const u=abs((x-cx)*Math.cos(a)-(z-cz)*Math.sin(a)),v=(z-cz)*Math.cos(a)+(x-cx)*Math.sin(a);
+         if(u>6.25||v>6.43||v< -1.413)continue;
+         if(v<0&&u<1.87)return .071+.34*(1+v/1.413);
+         if(v>=0&&v<2.177)return .416;
+         if(v>=2.177&&u>=3.704)return .083+.329*(6.433-v)/4.256;
+         if(v>=2.177&&v<3.49)return .152+.088*math.clamp(2-Math.floor((v-2.27)/.402),0,2)
+       }
+     }
+     if(x< -344.68&&x> -394.68&&abs(z+38.375)<1.268)return .145;
+     if(x> -376.18&&x< -364.52&&z> -98.1&&z< -42.83)return .088;
+     if(x>-347&&x<-331&&z>-125&&z<-107&&hypot(x+339,z+116)<4.351)return .457;
+     if(x>=-331&&x<=-292&&z>=-44&&z<=22)return .084;
+     if(x>=-344.9&&x<=-331&&z>=-150&&z<30){
+       if(x< -342.667&&z<29.23&&z> -94.4&&abs(z+73.69)>3.78&&abs(z+42.91)>3.53&&abs(z-11.89)>4.283)return .146;
+       return x>=-332.91&&z>-48&&z<28?.126:.078
+     }
+     if(x> -335&&x< -288&&abs(z+68.2)<1.09)return .129;
+     if(abs(x+304)<3.193&&z< -121.84&&z> -124.1)return .102;
+   }
    if(abs(x+404.3)<.965&&abs(z-12.355)<.963)return .243;
    if(abs(x-208)<2.24&&z>=8&&z<=34){const u=(z-8)/26;return .16-.10*u+1.4*Math.sin(Math.PI*u)**1.32}
    if(hypot(x-208,z)<9.5)return .16;

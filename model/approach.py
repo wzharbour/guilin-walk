@@ -72,7 +72,7 @@ def festivalPair(x,z,a=-pi/2):
 def schoolClock(x,z):
     # Brown service cabinet, brushed steel shaft, square double-sided clock.
     group('西操场外 · 双面报时时钟',walkZone,'metal')
-    f=Front(x,z,2.34)
+    f=Front(x,z,2.57)
     f.b('#a29a89',0,.062,0,1.85,.142,1.778)
     for h,w,d,c in [(1.013,1.407,1.219,'#574a41'),(1.049,1.283,1.278,'#66554a')]:
         f.b(c,0,.566,0,w,h,d)
@@ -104,7 +104,7 @@ def schoolClock(x,z):
         g=frame(f,0,0,s)
         for a,r,d in [(-1.41,.287,.016),(.99,.417,.011)]:
             g.tube('#1f2828',(0,4.02,.213),(r*sin(a),4.02+r*cos(a),.213),d,.007,5)
-    viewOnWalk('fieldClock','操场旁 · 草坪时钟',(-161.712,1.706,-71.784),(x,3.208,z),'从操场往校门方向，草坪上的双面方钟按设备当地时间走动。','钟表 方钟 计时 学思西路')
+    viewOnWalk('fieldClock','操场旁 · 草坪时钟',(-289.6,1.706,-71.85),(x,3.208,z),'沿一教走到西侧，左手边是方钟和草坪。指针跟随设备时间，树后是篮球场。','钟表 方钟 计时 学思西路')
 
 def lightBoard(x,z):
     group('学政路口 · 宣传屏与拉撑',walkZone,'metal')
@@ -229,7 +229,7 @@ def lawnPath(f):
         festivalPair(x,roadZ(x)+8.961,pi/2)
     squareLamp(-179.61,-63.50,pi/2,3.885)
     squareLamp(-170.571,-64.453,.157,3.635)
-    schoolClock(-171.62,-55.832)
+    schoolClock(-298.24,-56.8)
     group('学政路 · 屏幕前的霜草',walkZone,'meadow')
     poly('#b0a46f',[(x,.048,z) for x,z in [(-103.481,-71.947),(-82.496,-73.181),(-82.496,-45.961),(-103.481,-45.961)]])
     lightBoard(-93.542,-65.534)

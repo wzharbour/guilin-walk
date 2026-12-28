@@ -83,10 +83,9 @@ def gardenHouses(number,ring):
         palm(*loc(3.632,2.344),5.84,741)
         squareLamp(*loc(-2.93,3.84),.142,4.16)
     group()
-def clippedGarden():
-    x=-43.213
+def whiteHouseWalk():
     reserve(-69,-5,-26,28)
-    group('为人师表 · 斑马线与步道',campusZone,'path')
+    group('浅色旧舍 · 斑马线与步道',campusZone,'path')
     flat('#454850',-65,17.686,84,6.718,.057)
     for j in range(-4,5):flat('#e5e6d9',-51.466,17.626+j*.728,3.849,.366,.077)
     flat('#d3af53',-65,14.502,83.39,.104,.088)
@@ -102,48 +101,10 @@ def clippedGarden():
     flat('#98948b',-33.098,10.429,3.284,6.657,.071)
     streetDrain(-49.166,14.679,0,.073)
     manhole(-36.571,18.771,.073)
-    # White kerbs on both sides of the sloping carpet bed.
-    f=Front(x,11.216)
-    group('为人师表 · 模纹花坛与路缘',campusZone,'stone')
-    f.b('#c7bca3',0,.22,.049,11.69,.413,2.798)
-    f.b('#e1d7c3',0,.428,.048,11.893,.113,2.971)
-    f.block(0,0,11.755,2.883,2.006)
-    for s in [-1,1]:
-        u=s*5.813
-        f.tube('#bab59f',(u,.529,1.472),(u,1.921,-1.315),.139,n=4)
-        f.f('#aea48e',[(u,.461,1.508),(u,1.94,-1.408),(u,.46,-1.408)])
-    group('为人师表 · 模纹黄杨',campusZone,'scrub')
-    f.f('#8d9153',[(-5.809,.51,1.384),(5.809,.51,1.384),(5.809,1.848,-1.389),(-5.809,1.848,-1.389)])
-    f.b('#414c28',0,1.131,-1.393,11.63,1.417,.219)
-    # Sloped solid boxwood characters run along the bed, not a flat texture.
-    f.txt('为人师表',0,1.335,.237,10.998,1.464,'#264721',stretch=True,depth=.486)
-    border(x,13.075,11.537,.646,.387,43)
-    for u,w in [(-57.869,6.583),(-29.862,3.324)]:
-        border(u,11.911,w,1.2,.873,11)
-        for k in [-1,1]:shrub(u+k*(w*.38),11.465,1.086,int(u+k),.193)
-    for j in range(19):shrub(x+(j-9)*.607,9.646,.469,j,.617,1.865)
-    for i,u in enumerate([-48.667,-47.239,-38.727,-37.584]):
-        # Slender upright cypresses with split leaders behind the topiary.
-        r=Random(623+i)
-        height=r.uniform(5.367,7.838)
-        beam('#4e4639',(u,.062,9.477),(u+.081,height,9.531),.121,.019,7)
-        hit(u,9.477,.321,.357,6.85)
-        for j in range(60):
-            t=j/60;b=j*2.399
-            radius=(1.-t)**.68
-            rise=1.237+height*.788*t
-            uu=u+cos(b)*radius*r.uniform(.36,.93)
-            vv=9.477+sin(b)*radius*r.uniform(.41,.89)
-            tone=r.choice(['#1e3622','#263e29','#34452a','#415730','#374d32'])
-            beam('#574536',(u,rise-.529,9.477),(uu,rise+.197,vv),.042,.018,4)
-            ball(tone,uu,rise+.303,vv,.351*radius+.101,.633+.254*radius,.297*radius+.127)
-            for m in range(4):
-                qx=uu+cos(b+m)*.238;qz=vv+sin(b+m)*.246
-                poly(tone,[(uu-.138,rise+.116,vv),(uu+.122,rise+.144,vv),(qx,rise+1.216,qz)])
     for i,(u,v,scale) in enumerate([(-58.77,10.313,1.09),(-62.597,5.895,1.143),(-30.417,9.876,1.063),(-43.226,4.719,1.35),(-54.096,24.725,1.07),(-35.257,24.64,1.197),(-64.515,24.14,1.07),(-81.4,10.82,1.04),(-89.641,10.58,1.09)]):
         plant4(u,v,'香樟',scale)
     group()
-    lens('garden','为人师表 · 花坛',(-47.115,1.652,23.757),(-43.956,4.063,10.472),'两幢浅色旧舍、黄杨字和斑马线')
+
 def bikeMark(x,z,s,y=.082):
     f=Front(x,z,0 if s>0 else pi,y)
     paint='#d6b556'

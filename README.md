@@ -6,11 +6,21 @@
 
 从桂林路过桥，沿梧桐道走到一教。可以进教室看黑板、骑车去学思湖、在香樟苑点餐弹琴，或在操场踢一场球。校园、建筑和人物均由程序建模。这是一款独立创作的校园探索游戏，非学校官方项目。位置与外观经过近似重建，请勿据此导航。
 
+## 一教西侧的散步路线
+
+从桂林路校门沿学思西路往西，走过一教，前方是「为人师表」花雕。左手是方钟、草坪和成排的香樟，树后能看见篮球架。转到一教后面，沿黄线弯道找档案馆的金字山墙。经过学思园连廊，沿绿砖路去香樟苑吃生煎。
+
+[为人师表](https://wzharbour.github.io/guilin-walk/#scene=garden)　·　[方钟草坪](https://wzharbour.github.io/guilin-walk/#scene=fieldClock)　·　[篮球场](https://wzharbour.github.io/guilin-walk/#scene=basketWalk)　·　[一教后街](https://wzharbour.github.io/guilin-walk/#scene=firstPath)　·　[档案馆](https://wzharbour.github.io/guilin-walk/#scene=archiveDoor)　·　[学思园](https://wzharbour.github.io/guilin-walk/#scene=xuesiGate)　·　[香樟苑](https://wzharbour.github.io/guilin-walk/#scene=xiangPorch)
+
+点开链接后选择「前往」，可直接在取景点开始。按 **K → 桂林路街景** 选一站，按 **[** 或 **]** 前后切换。手机可以点左右箭头。街景路线有 29 站，和实景路线共用部分机位。
+
+[分享手机海报](./桂林路漫游·单人海报.png)　·　[单人试玩二维码](./GitHub单人试玩二维码.png)
+
 ## 选择玩法
 
 | 入口 | 怎么玩 |
 | --- | --- |
-| [GitHub Pages 单人版](https://wzharbour.github.io/guilin-walk/) | 电脑或手机使用支持 WebGL 2 和 gzip 解压流的浏览器。首次加载约 25 MB。无需注册，昵称和进度留在当前浏览器，地点链接只分享取景点。 |
+| [GitHub Pages 单人版](https://wzharbour.github.io/guilin-walk/) | 电脑或手机使用支持 WebGL 2 和 gzip 解压流的浏览器。压缩模型约 23 MB，首次加载还需地图和程序。无需注册，昵称和进度留在当前浏览器，地点链接只分享取景点。 |
 | [公共校园](https://guilin-walk-1955-xuhui.morrallkarly-1017.chatgpt.site/) | 独立的联机服务。进入后，同场玩家可见临时称呼、游戏内位置和动作。不同网络的可用性会有差异。 |
 | 本机与局域网 | 下方步骤可从源码启动。房主和同伴使用同一个允许设备互访的可信网络，手机可以扫描房主页面的邀请二维码。 |
 
@@ -18,7 +28,7 @@
 
 <a id="download"></a>
 
-## 运行与开发
+## 下载与开发
 
 [下载项目源码和压缩模型](https://github.com/wzharbour/guilin-walk/archive/refs/heads/main.zip)。下载后由下方命令生成单人文件、局域网游戏包和 Blender 场景。图册和海报属于另行整理的分享资料。
 

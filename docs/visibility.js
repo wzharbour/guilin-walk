@@ -3,9 +3,9 @@ import * as T from 'three';
 // Build one set of view planes after the camera has been placed. Padding covers
 // wide lenses and instanced foliage. A new sun atlas must see off-camera casters.
 export function visibility(){
-  const clip=new T.Matrix4(), frustum=new T.Frustum(), point=new T.Vector3();
+  const clip=new T.Matrix4(), frustum=new T.Frustum();
   let full=false,shadow=null;
-  const caster=new T.Sphere();
+  const caster=new T.Sphere(),point=caster.center;
   return {
     begin(camera,all,sunClip=null){
       clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
@@ -13,9 +13,15 @@ export function visibility(){
     },
     sphere(x,y,z,r){
       if(full)return true;
-      point.set(x,y,z);
-      if(shadow&&shadow.intersectsSphere(caster.set(point,r)))return true;
-      for(let i=0;i<6;i++)if(frustum.planes[i].distanceToPoint(point)< -r)return false;
+      if(shadow){
+        point.set(x,y,z);caster.radius=r;
+        if(shadow.intersectsSphere(caster))return true
+      }
+      const planes=frustum.planes;
+      for(let i=0;i<6;i++){
+        const pl=planes[i],n=pl.normal;
+        if(n.x*x+n.y*y+n.z*z+pl.constant< -r)return false
+      }
       return true
     },
     box(b){return full||frustum.intersectsBox(b)||!!shadow&&shadow.intersectsBox(b)}
@@ -27,8 +33,8 @@ export function visibility(){
 // into local static batches once on load. No worker, extra downloads or copies
 // during a turn. Every triangle is retained at full detail near the player.
 const limits={
-  shade:48,litter:55,type:93,hedge:151,inside:39,study:36,terrazzo:42,polish:54,
-  court:52,sports:51,close:66,ivy:58,sign:110,scrub:87,stem:78,bronze:95,
+  shade:45,litter:42,type:62,hedge:131,inside:39,study:36,terrazzo:42,polish:54,
+  court:52,sports:51,close:52,ivy:49,sign:97,scrub:67,stem:66,bronze:95,
   plank:89,ground:74,steps:116,curb:117,metal:115,stone:140
 };
 const indoor=new Set(['inside','study','terrazzo','court','sports','polish']);
@@ -77,8 +83,13 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
     all.push(m)
   }
   for(const [mode,all] of binned){
-    const sz=mode==='city'?310:mode==='type'?44:indoor.has(mode)?17:mode==='shade'?39:mode==='wall'||mode==='main'?54:solids.has(mode)?96:31;
-    const groups=new Map(),layers=indoor.has(mode),reduce=mode==='wall'||mode==='main'||mode==='brick'||mode==='dorm';
+    const detail=mode==='type'||mode==='sign';
+    const shell=mode==='wall'||mode==='main'||mode==='brick'||mode==='dorm';
+    const street=mode==='path'||mode==='curb'||mode==='metal'||mode==='stone';
+    // On platforms without multi-draw, retain larger cells to limit draw calls.
+    const sz=mode==='city'?310:detail?(multiDraw?19:39):indoor.has(mode)?16:
+      shell?(multiDraw?32:52):street?(multiDraw?27:52):mode==='shade'?29:solids.has(mode)?80:29;
+    const groups=new Map(),layers=indoor.has(mode),reduce=shell||street;
     const allChunks=[];
     for(const obj of all){
       const g=obj.geometry,pos=g.attributes.position.array,col=g.attributes.color.array,n=pos.length;
@@ -87,11 +98,19 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
       for(let i=0,j=0;i<n;i+=9,j++){
         const x=pos[i],y=pos[i+1],z=pos[i+2];
         const a=pos[i+3],c=pos[i+4],d=pos[i+5],e=pos[i+6],f=pos[i+7],h=pos[i+8];
-        const small=reduce && Math.max(Math.abs(a-x),Math.abs(c-y),Math.abs(d-z),Math.abs(e-x),Math.abs(f-y),Math.abs(h-z),Math.abs(e-a),Math.abs(f-c),Math.abs(h-d))<.77;
-        const key=(Math.floor((x+a+e)/(3*sz))+160)+512*(Math.floor((z+d+h)/(3*sz))+160)+262144*(layers?Math.floor(((y+c+f)/3-.055)/4.12)+4:small?1:0);
+        // Tiny ornaments and slender window bars have separate cutoffs.
+        // Continuous walls and glazing remain in the long-range layer.
+        let tier=0;
+        if(reduce){
+          const dx=Math.max(x,a,e)-Math.min(x,a,e),dy=Math.max(y,c,f)-Math.min(y,c,f),dz=Math.max(z,d,h)-Math.min(z,d,h);
+          const long=Math.max(dx,dy,dz),middle=dx+dy+dz-long-Math.min(dx,dy,dz);
+          if(long<.32||middle<.085&&long<1.43)tier=1;
+          else if(long<.91||middle<.174&&long<4.12)tier=2;
+        }
+        const key=(Math.floor((x+a+e)/(3*sz))+160)+512*(Math.floor((z+d+h)/(3*sz))+160)+262144*(layers?Math.floor(((y+c+f)/3-.055)/4.12)+4:tier);
         if(key!==last){
           b=groups.get(key);
-          if(!b){b={id:groups.size,small,count:0,cursor:0};groups.set(key,b)}
+          if(!b){b={id:groups.size,tier,count:0,cursor:0};groups.set(key,b)}
           last=key
         }
         b.count+=3;id[j]=b.id;
@@ -116,6 +135,13 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
     const combined=multiDraw&&buckets.length>=5&&!materials[mode].transparent
       ?new T.BatchedMesh(buckets.length,buckets.reduce((n,b)=>n+b.count,0),0,materials[mode]):null;
     if(combined){
+      // Baked chunks have identity transforms. Avoid four extra vertex texture
+      // reads per vertex on WebGL multi-draw, preserving instance visibility.
+      const mat=materials[mode],compile=mat.onBeforeCompile;
+      mat.onBeforeCompile=function(shader,renderer){
+        compile.call(this,shader,renderer);
+        shader.vertexShader=shader.vertexShader.replace('#include <batching_vertex>', 'mat4 batchingMatrix=mat4(1.0);');
+      };
       combined.name=mode+' · 分区';combined.sortObjects=false;
       combined.frustumCulled=false;combined.perObjectFrustumCulled=false;
       batches.push(combined)
@@ -139,7 +165,7 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
       if(!combined)freeAfterUpload(part);
       b.positions=b.colors=null;
       const min=part.boundingBox.min,max=part.boundingBox.max;
-      const radius=b.small?86:limits[mode]||MAX;
+      const radius=b.tier===1?39:b.tier===2?73:limits[mode]||MAX;
       const outer=mode==='wall'||mode==='main'||mode==='brick'||mode==='dorm'||mode==='open'||mode==='canopy';
       cells.push({m:draw,id,last:true,min,max,box:part.boundingBox,radius,mode,outer,layers})
     }
@@ -151,7 +177,7 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
     const {x,y,z}=camera.position;
     const inRoom=state.inside&&!state.drone;
     const stop=high?1:.73, alt=Math.max(0,y-9);
-    const range=(high?342:248)+alt*6.8;
+    const range=(high?308:235)+alt*6.8;
     for(let i=0;i<batches.length;i++)batches[i].visible=false;
     for(let i=0;i<cells.length;i++){
       const cell=cells[i],{min,max,box,radius,mode,outer,layers}=cell;

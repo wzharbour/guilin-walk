@@ -28,6 +28,14 @@ export function patina(){
 }
 
 export const finishes={
+ ceramic: /* glsl */ `
+    vec2 uv=vec2(worldPos.x+worldPos.z,worldPos.y)*vec2(9.,13.);
+    vec2 grout=abs(fract(uv)-.5);
+    vec2 aa=max(vec2(.012),fwidth(uv)*.72);
+    vec2 band=smoothstep(vec2(.461)-aa,vec2(.474)+aa,grout)*(1.-smoothstep(vec2(.13),vec2(.68),aa));
+    diffuseColor.rgb*=.96-.27*max(band.x,band.y)+.041*(hash(floor(uv))-.5);
+    diffuseColor.rgb*=.893+.107*smoothstep(.18,2.3,worldPos.y);
+ `,
  path: /* glsl */ `
     vec2 p=worldPos.xz;
     vec4 sand=texture2D(patinaMap,p*.261);
@@ -41,6 +49,15 @@ export const finishes={
       diffuseColor.rgb*=.95+grain*1.26+.17*(bed-.5)+wear;
       float gloss=pow(1.-abs(normalize(cameraPosition-worldPos).y),5.);
       diffuseColor.rgb+=vec3(.003,.004,.008)*gloss;
+    }else if(m.g>1.43*m.r&&m.b>.304&&m.b<m.g&&worldPos.x< -284.){
+      vec2 uv=p*2.;
+      vec2 edge=abs(fract(uv)-.5);
+      vec2 tile=abs(fract(uv*2.)-.5);
+      float repeatArc=abs(fract(length(tile)*4.75)-.5);
+      float groove=1.-smoothstep(.027,.073,repeatArc);
+      float visibility=1.-smoothstep(.07,.36,max(fwidth(uv.x),fwidth(uv.y)));
+      float joint=smoothstep(.474,.5,max(edge.x,edge.y));
+      diffuseColor.rgb*=.936+grain*.69+.138*(hash(floor(uv))-.5)+visibility*(groove*.186-joint*.41);
     }else if(m.r>.24||m.g>m.r*1.28){
       vec2 cells=p*vec2(1.19,1.84);
       float cell=smoothstep(.469,.498,max(abs(fract(cells.x)-.5),abs(fract(cells.y)-.5)));

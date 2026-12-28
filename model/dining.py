@@ -58,7 +58,9 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
     a=w/2;b=d/2;h=4.22+(n-1)*3.785
     regBox(f,w,d,name)
     bb=data['buildings'][-1];reserve(f.x-bb[2]*.5-2,f.z-bb[3]*.5-2,f.x+bb[2]*.5+2,f.z+bb[3]*.5+2)
-    group(name+' · 檐口与二层以上墙体',mealZone,'wall')
+    camphor=key=='canteen'
+    wallType='main' if camphor else 'wall'
+    group(name+' · 檐口与二层以上墙体',mealZone,wallType)
     f.b(col,0,(h+4.22)/2,0,w,h-4.22,d)
     f.b('#d4c9b1',0,h,0,w+.83,.48,d+.75)
     f.b('#898885',0,h+.26,0,w-.12,.139,d-.1)
@@ -67,13 +69,14 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
         for k in (-1,0,1):f.b('#616965',j*w*.294+k*.97,h+1.19,-b*.42+2.75,.74,.68,.11)
     for i,(q,L) in enumerate(fourFronts(f,w,d)):
         portal=doors.get(i);u0=portal[0] if portal else None
-        for level in range(1,n):
+        if camphor:xiangWindow(q,L,i)
+        for level in range(1,n if not camphor else 1):
             N=max(2,round((L-1)/4))
             for k in range(N):
                 u=L*((k+.5)/N-.5)
                 slimPane(q,u,4.22+3.785*(level-.46),L/N*.708,2.14,level+2*k)
             q.b('#dacdb9',0,level*3.785+.524,.09,L+.47,.204,.388)
-        group(name+' · 落地窗与门厅 '+str(i),mealZone,'wall')
+        group(name+' · 落地窗与门厅 '+str(i),mealZone,wallType)
         spans=[(-L/2,L/2)] if portal is None else [(-L/2,u0-1.868),(u0+1.868,L/2)]
         for l,r in spans:
             if r-l<.04:continue
@@ -90,17 +93,19 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
                 q.b('#535752',x+ll*.5/bays,1.997,0,.072,2.79,.135)
         q.b(col,0,3.84,0,L,.91,.313)
         q.b('#e0d6be',0,4.23,.065,L+.33,.173,.311)
-        group(name+' · 透光窗',mealZone,'glass')
+        group(name+' · 透光窗',mealZone,'gallery' if camphor else 'glass')
         for l,r in spans:q.b('#97b4b4',(l+r)/2,2.06,0,r-l,2.72,.035)
         if not portal:continue
         group(name+' · 入口 '+portal[1],mealZone,'main')
         e=frame(q,u0,0)
-        for s in (-1,1):
-            e.b('#40534e',s*1.882,1.725,0,.17,3.45,.375)
-            e.b('#d9c59f',s*1.88,1.731,.195,.056,3.44,.045)
-        e.b('#475850',0,3.248,0,3.82,.319,.352)
-        e.b('#b9b5a7',0,.016,1.38,6.43,.083,3.48)
-        cover(e,name+'  '+portal[1],accent)
+        if camphor:xiangEntry(e,portal)
+        else:
+            for s in (-1,1):
+                e.b('#40534e',s*1.882,1.725,0,.17,3.45,.375)
+                e.b('#d9c59f',s*1.88,1.731,.195,.056,3.44,.045)
+            e.b('#475850',0,3.248,0,3.82,.319,.352)
+            e.b('#b9b5a7',0,.016,1.38,6.43,.083,3.48)
+            cover(e,name+'  '+portal[1],accent)
         if key=='canteen' and i==0:site('canteen','香樟苑',e.x,e.z,d)
         else:data['entrances'].append(dict(id=key+str(i),hall=key,name=name+' · '+portal[1],x=e.x,z=e.z,angle=e.a))
         if len(portal)>2:
@@ -151,7 +156,8 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
     group(name+' · 餐桌与花箱',mealZone,'fixture')
     for side in (-1,1):
         for i in range(0,int((min(a,21)-2.2)/3.33)):
-            u=side*(4.22+i*3.33)
+            # Offset the two banks so both entrance axes remain walkable.
+            u=2.414 if camphor and side==1 and i==0 else side*(4.22+i*3.33)
             for j in range(20):
                 v=cz+6.71+j*3.18
                 if v>b-3.1:break
@@ -170,16 +176,9 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
     group()
 def diningWest():
     # The original southern entrance is retained beside the piano.
-    diningHall('canteen','香樟苑',Front(-420.25,-16.113,.01055),50.31,43.96,4,'#b46a4d','#176057',
-               ['鲜肉生煎','葱油拌面','桂花糕'],{0:(5.02,'南门'),3:(3.56,'西门','xiangWest',9.32)})
-    group('香樟苑 · 沿学人路侧翼',mealZone,'wall')
-    f=Front(-385.85,-5.12,.011)
-    regBox(f,18.83,21.3,'')
-    f.b('#b66e53',0,7.91,0,18.83,15.82,21.3);f.block(0,0,18.83,21.3,16.17)
-    f.b('#dcceaf',0,15.93,0,19.45,.27,21.94)
-    for q,w in fourFronts(f,18.83,21.3)[:3]:
-        for i in range(4):
-            for j in range(4):slimPane(q,(i-1.5)*w/4,2.142+j*3.85,w/6,2.22,i+j)
+    diningHall('canteen','香樟苑',Front(-420.25,-16.113,.01055),50.31,43.96,4,'#e5e6df','#176057',
+               ['鲜肉生煎','葱油拌面','桂花糕'],{0:(5.02,'南门'),3:(3.56,'西门','xiangWest',11.65)})
+    eastWingCourt()
     diningHall('taoli','桃李居',Front(-478.661,-15.92,pi/2+.012),33.79,28.05,2,'#d4ba8f','#9a432b',
                ['雪菜黄鱼面','上海大排饭','小笼馒头'],{0:(-3.57,'东门','taoli',9.53),3:(0,'南门')})
     diningHall('ziwei','紫薇苑',Front(363.93,2.62,-pi/2-.1316),71.51,39.39,2,'#c58c66','#5f425e',
