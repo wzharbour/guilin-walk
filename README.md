@@ -1,0 +1,48 @@
+# 桂林路漫游 · 上海师范大学徐汇校区
+
+**[开始单人漫游](https://wzharbour.github.io/guilin-walk/)**　·　[校门口的桥](https://wzharbour.github.io/guilin-walk/#scene=gateBridge)　·　[一教门前](https://wzharbour.github.io/guilin-walk/#scene=redWalk)　·　[香樟苑钢琴](https://wzharbour.github.io/guilin-walk/#scene=piano)　·　[档案馆](https://wzharbour.github.io/guilin-walk/#scene=archiveDoor)
+
+[![桂林路漫游的校园实景](docs/preview.jpg)](https://wzharbour.github.io/guilin-walk/)
+
+从桂林路过桥，沿梧桐道走到一教。可以进教室看黑板、骑车去学思湖、在香樟苑点餐弹琴，或在操场踢一场球。校园、建筑和人物均由程序建模。这是一款独立创作的校园探索游戏，非学校官方项目。位置与外观经过近似重建，请勿据此导航。
+
+## 选择玩法
+
+| 入口 | 怎么玩 |
+| --- | --- |
+| [GitHub Pages 单人版](https://wzharbour.github.io/guilin-walk/) | 电脑或手机使用支持 WebGL 2 和 gzip 解压流的浏览器。首次加载约 25 MB。无需注册，昵称和进度留在当前浏览器，地点链接只分享取景点。 |
+| [公共校园](https://guilin-walk-1955-xuhui.morrallkarly-1017.chatgpt.site/) | 独立的联机服务。进入后，同场玩家可见临时称呼、游戏内位置和动作。不同网络的可用性会有差异。 |
+| 本机与局域网 | 下方步骤可从源码启动。房主和同伴使用同一个允许设备互访的可信网络，手机可以扫描房主页面的邀请二维码。 |
+
+手机左手移动，右手拖动视角。电脑用 **WASD** 移动、**V** 切换视角、**E** 互动、**M** 搜地点、**K** 选活动或街景、**F** 飞行、**B** 航拍。按 **H** 可调整画质和转向。不同站点的进度各自保存。
+
+<a id="download"></a>
+
+## 运行与开发
+
+[下载项目源码和压缩模型](https://github.com/wzharbour/guilin-walk/archive/refs/heads/main.zip)。下载后由下方命令生成单人文件、局域网游戏包和 Blender 场景。图册和海报属于另行整理的分享资料。
+
+克隆仓库或下载并完整解压源文件。只预览网页可在根目录运行 `python -m http.server 8080 --bind 127.0.0.1 --directory docs`，再打开 [本机预览](http://127.0.0.1:8080/)。无需下载其他脚本或依赖包。
+
+### 单人或局域网
+
+安装 Python 3.11 和 Node.js 18 或以上版本。首次运行在项目根目录还原模型。压缩文件与网页使用同一份数据。
+
+```sh
+python model/restore.py
+node server.cjs
+```
+
+按终端显示的地址进入。局域网房主改用 `node server.cjs --lan`，也可以在还原模型后双击对应的 Windows 启动文件。只向同一网络的同伴分享游戏生成的本次邀请链接，关闭服务后邀请失效。
+
+### 改场景
+
+- `game/` 是原始前端。地图数据为 `world.json`，模型为 `campus.glb`。后者解压后大于 100 MiB，仓库只保存无损压缩副本 `docs/xuhui.glb.gz`。
+- `model/` 是 Blender 生成脚本与布局数据。用安装了中文字体的 Blender 4.3 在后台运行 `blender --background --factory-startup --python-exit-code 1 --python model/build.py`。脚本会生成或覆盖 `model/Xuhui.blend` 和游戏模型、布局，修改过的工程请先另存。生成时的中文字体会影响字形。
+- `python model/pack_web.py --pages` 从游戏目录生成 `docs/`。Pages 以 main 分支的 docs 为发布源。更换站点时可用环境变量 `CAMPUS_URL` 指定分享图的绝对网址前缀。
+- `python model/pack_offline.py` 可生成单文件离线版。联机服务的本地调试方法见 [online](online/README.md)。
+- [建模依据与范围](建模依据与范围.md)　·　[详细操作说明](游玩说明.md)
+
+## 署名与许可
+
+地图数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。`model/survey.json`、`model/landuse.json` 及布局中的衍生地理数据按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 提供。所用第三方代码见 [Three.js 许可](game/vendor/THREE-LICENSE.txt) 和 [二维码生成库许可](game/vendor/QRCode-THIRD-PARTY.txt)。仓库不附带操作系统字体或参考照片。

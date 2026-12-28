@@ -1,0 +1,16 @@
+*.blend
+*.blend[0-9]
+*.zip
+*.log
+__pycache__/
+*.pyc
+node_modules/
+.env*
+.DS_Store
+.wrangler/
+.openai/
+game/campus.glb
+公共版资源/
+本地网页/
+本机联调/
+桂林路漫游·离线版.html

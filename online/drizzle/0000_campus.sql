@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS campus_player (
+  seat INTEGER PRIMARY KEY CHECK (seat BETWEEN 0 AND 47),
+  session TEXT NOT NULL UNIQUE,
+  uid TEXT NOT NULL UNIQUE,
+  seen INTEGER NOT NULL,
+  serial INTEGER NOT NULL,
+  pose TEXT NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS campus_door (
+  code TEXT PRIMARY KEY,
+  opened INTEGER NOT NULL,
+  changed INTEGER NOT NULL
+);

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#143f39">
+<meta name="description" content="在上海师范大学徐汇校区的冬阳下漫步或飞行。独自走过红楼、骑行桂林路、对打羽毛球，或在香樟苑前弹琴。独立校园游戏，非校方作品。"><meta property="og:title" content="桂林路漫游 · 上海师大徐汇校区"><meta property="og:type" content="website"><meta property="og:image" content="https://wzharbour.github.io/guilin-walk/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:description" content="在校门、梧桐道和红楼中自由漫游，在徐汇校区自由探索，寻找琴房、学思桥和西操场。独立制作，非校方作品。"><title>桂林路漫游 · 上海师范大学徐汇校区</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23134640'/%3E%3Cpath d='M3 26H29M6 26V14H11V9L16 6L21 9V14H26V26M11 14V26M21 14V26M14 26V18H18V26M4 14H28' fill='none' stroke='%23ffdf9e' stroke-width='1.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="./game.js"><link rel="modulepreload" href="./world.js"><link rel="modulepreload" href="./campus-reader.js"><link rel="modulepreload" href="./vendor/three.module.min.js"><link rel="modulepreload" href="./vendor/GLTFLoader.js"></head><body>
+<canvas id="view" aria-label="徐汇校园三维场景"></canvas>
+<svg style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+<symbol id="gate" viewBox="0 0 64 64">
+<g stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path d="M5 51H59M8 47V28H18V47M46 47V28H56V47M5 25L18 21M46 21L59 25M18 47V19H46V47M14 16Q21 16 24 10H40Q43 16 50 16ZM25 47V38C25 29 39 29 39 38V47M23 24V28M29 24V27M35 24V27M41 24V28M13 33V37M51 33V37M18 44H8M46 44H56M15 55H49"/>
+</g></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22s8-7.5 8-13a8 8 0 1 0-16 0c0 5.5 8 13 8 13Z" stroke="currentColor" fill="none" stroke-width="2"/><circle cx="12" cy="9" r="3" fill="currentColor"/></symbol>
+<symbol id="tile-ball" viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="24" cy="24" r="19"/><path d="M24 16 32 22 29 31H19L16 22Z" fill="currentColor"/><path d="M24 16V10L17 6M24 10 31 6M16 22 10 20 5 25M10 20 12 10M19 31 14 37 7 33M14 37 20 42M29 31 34 37 28 42M34 37 41 33M32 22 38 20 43 25M38 20 36 10"/></g></symbol>
+<symbol id="tile-shuttle" viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 27 21 6 27 5 30 10 36 12 38 18 43 21 42 27 21 38Z"/><path d="M12 24 24 36M14 30 30 10M18 34 38 18M16 16 32 32"/><path d="M10 27C0 35 13 48 21 38Z" fill="currentColor"/></g></symbol>
+<symbol id="tile-piano" viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><rect x="4" y="10" width="40" height="28" rx="2"/><path d="M12 26V38M20 26V38M28 10V38M36 26V38M4 14H44"/><path stroke-width="4" d="M12 15V26M20 15V26M36 15V26"/></g></symbol>
+<symbol id="tile-class216" viewBox="0 0 48 48"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 10Q13 7 24 15Q35 7 44 10V36Q35 33 24 41Q13 33 4 36ZM24 15V41"/><path d="M9 17 18 20M9 22 18 25M30 20 39 17M30 25 39 22M30 30 39 27"/></g></symbol>
+</svg>
+<div id="loading"><svg><use href="#gate"/></svg><strong>桂林路漫游</strong><span id="loadText">正在准备徐汇校区…</span><div class="line"><i id="loaded"></i></div></div>
+<main id="title" hidden>
+ <div class="mast"><svg><use href="#gate"/></svg><div>上海师范大学 <span>徐汇校区</span><small>SHANGHAI NORMAL UNIVERSITY</small></div></div>
+ <nav class="coverTools" aria-label="校园导览">
+  <button id="startTour" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>实景路线</button>
+  <button id="shareCampus" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.4l6.7-3.9M8.6 13.6l6.7 3.9"/></svg>分享</button>
+ </nav>
+ <section class="welcome">
+  <div class="over">XUHUI &nbsp; / &nbsp; 单人试玩 · 非校方作品</div>
+  <h1>桂林路漫游</h1>
+  <p>沿着梧桐道骑一程，在红楼的长廊留张影。<br>去香樟苑吃份生煎，或在树下弹一会儿琴。</p>
+  <form id="play">
+   <div class="identity"><input id="name" type="text" autocomplete="off" aria-label="游戏昵称" placeholder="你的昵称" maxlength="10"><div id="swatches" aria-label="选择外套颜色"></div></div>
+   <button class="go" id="begin">开始单人漫游</button>
+   <button class="textBtn" id="quickStart" type="button">校园活动</button>
+   <button class="textBtn" id="lobby" type="button">项目与下载</button>
+  </form>
+ </section>
+ <footer><span class="status" id="roomStatus">单人试玩</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><span>WASD 移动　·　V 视角　·　M 地图　·　F 飞行　·　B 航拍</span></footer>
+</main>
+<section id="hud" hidden>
+ <div id="labels"></div>
+ <div class="passport corner"><div id="region"><svg><use href="#pin"/></svg><strong id="place">西部 · 一教南侧</strong></div>
+ <button id="quest"><span id="mission">校园集章</span><div id="dots"></div><b id="count">0 / 7</b></button></div>
+ <button id="miniBox"><canvas width="380" height="380" id="mini"></canvas><span><kbd>M</kbd> 校园地图</span></button>
+ <div class="state"><span class="status" id="net"></span><span id="mode"></span><span id="boost" hidden></span></div>
+ <span id="target" class="float" hidden></span><div id="aim" hidden></div>
+ <nav id="itinerary" aria-label="实景路线" hidden>
+   <button id="prevScene" title="上一站（[）" aria-label="上一站"><svg><use href="#arr"/></svg></button>
+   <button id="routeStop" title="选择实景机位"><small id="routeIndex"></small><b id="routeName"></b></button>
+   <button id="nextScene" title="下一站（L 或 ]）" aria-label="下一站"><svg><use href="#arr"/></svg></button>
+   <button id="shotSave" title="保存无界面照片（P）"><kbd>P</kbd> 拍照</button>
+   <button id="shareSpot" hidden>分享</button>
+   <button id="exitTour" aria-label="退出实景路线" title="退出实景路线（X）">×</button>
+ </nav>
+ <div id="race" hidden></div>
+ <button id="hint" hidden><kbd>E</kbd><strong></strong></button>
+ <button id="desk" hidden><kbd>J</kbd> 入座</button>
+ <div class="keys"><span><kbd>W A S D</kbd> 移动</span><button id="swap"><kbd>V</kbd> 视角</button><button id="fly"><kbd>F</kbd><em id="flyLabel">飞行</em></button><button id="activities"><kbd>K</kbd> 活动</button><button id="wave"><kbd>G</kbd> 挥手</button><button id="options"><kbd>H</kbd> 菜单</button></div>
+ <div id="daily" hidden></div><div id="streetlight" hidden></div>
+ <div id="altitude" hidden><b></b><span>Q 降低　E 升高　Shift 加速　F 降落</span></div>
+ <div id="score" hidden>
+  <div id="matchBoard"><span id="matchName"></span><strong id="tally"></strong><span id="record"></span></div>
+  <div id="sportBar"><button id="restart"><kbd>R</kbd> 重新开球</button><button id="sportView"><kbd>V</kbd> 视角</button><button id="leavePitch"><kbd>E</kbd> 离场</button></div>
+  <div id="sportTip"><b id="cue"></b><div id="powerMeter" hidden><i></i></div><span id="pitchHelp"></span></div>
+  <div id="goalCard" role="status" hidden></div><span class="float" id="ballIndicator" hidden></span>
+  <button id="sportHit" class="touchOnly">射门</button>
+ </div>
+ <div id="pianist" hidden>
+  <div id="pianoHead"><div><small>香樟苑　 /　 立式钢琴</small><b id="note">自由演奏</b></div>
+   <div><button id="keyAudio">静音</button><button id="pianoView">看琴键</button><button id="leaveKeys"><kbd>Esc</kbd> 离开</button></div>
+  </div>
+  <div id="instrument">
+   <div id="keyControls"><div><button id="octDown" title="向低音区移动">− <kbd>Z</kbd></button><b id="range"></b><button id="octUp" title="向高音区移动">＋ <kbd>X</kbd></button></div>
+    <span>按字母键或点琴键　·　可同时按下多个键</span><div><button id="spanKeys">88 键</button><button id="pedal" aria-pressed="false"><kbd>空格</kbd> 延音</button></div>
+   </div>
+   <div id="bed" aria-label="钢琴键盘"></div>
+  </div>
+ </div>
+</section>
+<div id="touch" class="touchOnly" hidden><div id="stick"><i></i></div><button id="jumpTouch">跳</button><button id="upTouch">升</button><button id="downTouch">降</button></div>
+<div id="flight" hidden><span>全校航拍　·　WASD 平移　鼠标转向　Q 降 / E 升　滚轮推拉　P 拍照</span><button id="backFly">B 返回</button></div>
+<div id="toast" role="status" hidden></div>
+<div id="overlay" hidden><section class="paper" role="dialog" aria-modal="true">
+<button id="close" title="关闭" aria-label="关闭">×</button><div id="body"></div>
+</section></div>
+<script type="module" src="./start.js"></script></body></html>
