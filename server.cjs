@@ -143,6 +143,17 @@ function receive(client, text) {
       bike:mode==='bike'&&Number.isInteger(msg.bike)&&msg.bike>=0&&msg.bike<10?msg.bike:null,name:clean(name,16)||'同学',color:tint,action:clean(action,24),mode,match,
       flying:!!msg.flying,kick:unit('kick'),swing:unit('swing'),tap:unit('tap'),
       hand:Number.isFinite(msg.hand)?Math.max(-1,Math.min(msg.hand,1)):0};
+  } else if (msg.type==='chat'&&client.state) {
+    const now=Date.now();
+    const line=typeof msg.body==='string'&&msg.body.length<=240?msg.body.normalize('NFC')
+      .replace(/[\p{Cc}\p{Cs}\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu,'').replace(/\s+/gu,' ').trim():'';
+    const invalid=!/[^\s\p{Cf}\p{M}]/u.test(line)||Array.from(line).length>80;
+    if(invalid||now-client.spoke<1400){
+      if(client.socket.writable)client.socket.write(frame({type:'receipt',status:invalid?'invalid':'wait'}));
+      return
+    }
+    client.spoke=now;
+    broadcast({type:'chat',id:client.id,name:client.state.name,text:line,sent:now});
   } else if (msg.type==='event'&&client.state) {
     const {kind,args}=msg;
     if(!['key','hit','reset'].includes(kind)||!Array.isArray(args)||args.length>6||

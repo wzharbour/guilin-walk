@@ -1,6 +1,7 @@
 window.cloudCampus=true;
-window.staticCampus=true;
-window.publicCampus=false;
+window.githubCampus=true;
+window.campusEndpoint="https://guilin-walk-1955-xuhui.morrallkarly-1017.chatgpt.site/api/campus";
+window.publicCampus=true;
 const text=document.getElementById('loadText'),bar=document.getElementById('loaded');
 try{
  text.textContent='正在打开徐汇校园…';
@@ -42,7 +43,7 @@ try{
  const reload=document.createElement('button');
  reload.className='btn primary';reload.textContent='重新加载';
  reload.onclick=()=>location.reload();text.parentNode.append(reload);
- if(window.publicCampus){
+ if(window.publicCampus&&!window.githubCampus){
    const poster=document.createElement('a');poster.className='btn';poster.textContent='先看校园海报';
    poster.href='./poster.png';text.parentNode.append(poster)
  }

@@ -1,13 +1,20 @@
 // One public campus. A short-lived random browser key is private. A separate
 // random label identifies the avatar and changes when that visit ends.
-// No names, usernames, messages, files or real-world coordinates are accepted.
+// Plain text is delivered only to visits present when it was sent.
+const pagesOrigin='https://wzharbour.github.io';
+const messageTTL=120000;
+function sayText(value){
+  if(typeof value!=='string'||value.length>240)return '';
+  const t=value.normalize('NFC').replace(/[\p{Cc}\p{Cs}\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/gu,'').replace(/\s+/gu,' ').trim();
+  return /[^\s\p{Cf}\p{M}]/u.test(t)&&Array.from(t).length<=80?t:''
+}
 const slots=48, lease=16500;
 const allowed=['','ball','shuttle','piano','desk','bike','meal'];
 const gates={first:[-227,-90],archives:[-304,-124],canteen:[-415,5.81],wenyuan:[160,-144],theatre:[86,148],stage:[86,137.7]};
 const clothes=[0x14675f,0xb74636,0x3266a3,0xce812a,0x745590];
 const byNumber=['梧桐','银杏','冬青','香樟','桂花','玉兰','紫薇','水杉'];
 const meta={'Cache-Control':'private, no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'};
-const reply=(what,status=200)=>new Response(JSON.stringify(what),{status,headers:meta});
+
 const num=(v,a,b)=>Number.isFinite(v)?Math.round(1000*Math.max(a,Math.min(b,v)))/1000:0;
 const n01=v=>num(v,0,1);
 function readPose(p){
@@ -49,19 +56,31 @@ async function readLimited(request) {
 const identity=seat=>byNumber[seat%8]+'同学 '+String(seat+1).padStart(2,'0');
 export async function campus(request,DB,now=Date.now()){
   const url=new URL(request.url);
+  const origin=request.headers.get('Origin'),pages=origin===pagesOrigin;
+  // Only the owner’s Pages origin and this site may use this anonymous
+  // endpoint from a browser. No reflected origins, cookies or credentials.
+  const headers={...meta,Vary:'Origin'};
+  if(pages)Object.assign(headers,{
+    'Access-Control-Allow-Origin':pagesOrigin,
+    'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers':'Content-Type, X-Xuhui',
+    'Access-Control-Max-Age':'600','Cross-Origin-Resource-Policy':'cross-origin'
+  });
+  const reply=(what,status=200)=>new Response(JSON.stringify(what),{status,headers});
+  if(request.method==='OPTIONS')return pages?new Response(null,{status:204,headers}):reply({error:'origin'},403);
   if(request.method==='GET')return reply({campus:'xuhui',version:5,capacity:slots});
   if(request.method!=='POST')return reply({error:'method'},405);
   // Consume the bounded request before returning an early response. This
   // lets HTTP keep-alive reuse the connection even after a rejected origin.
   const body=await readLimited(request);
-  const origin=request.headers.get('Origin');
-  if((origin&&origin!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('X-Xuhui')!=='5'||!/^application\/json(\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply({error:'origin'},403);
+  if((!pages&&((origin&&origin!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site'))||request.headers.get('X-Xuhui')!=='5'||!/^application\/json(\s*;|$)/i.test(request.headers.get('Content-Type')||''))return reply({error:'origin'},403);
   if(!body||typeof body.key!=='string'||!/^[a-f0-9]{32}$/.test(body.key))return reply({error:'request'},400);
   const key=body.key,serial=body.serial;
   try{
     const sql=(code,...args)=>DB.prepare(code).bind(...args);
     if(body.leave===true){
-      await sql('DELETE FROM campus_player WHERE session=?',key).run();
+      await DB.batch([sql('DELETE FROM campus_player WHERE session=?',key),
+        sql('DELETE FROM campus_say WHERE sent<? OR NOT EXISTS(SELECT 1 FROM campus_player WHERE seen>=?)',now-messageTTL,now-lease)]);
       return reply({left:true})
     }
     const p=readPose(body.pose);
@@ -81,6 +100,26 @@ export async function campus(request,DB,now=Date.now()){
       if(p.y<3.4&&Math.hypot(p.x-x,p.z-z)<6.8)
         tasks.push(sql('INSERT INTO campus_door(code,opened,changed) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM campus_player WHERE session=? AND serial=? AND seen=?) ON CONFLICT(code) DO UPDATE SET opened=excluded.opened, changed=excluded.changed',action.id,action.open?1:0,now,key,serial,now))
     }
+    // Position updates stay independent of malformed / too-frequent chat.
+    // Both sending and recipient selection happen in the same transaction.
+    const chat=body.chat===true,send=chat&&!body.hello&&body.say;
+    const nonce=send&&typeof send.nonce==='string'&&/^[a-f0-9]{16}$/.test(send.nonce)?send.nonce:'';
+    const text=send&&sayText(send.body);
+    const cursor=Number.isSafeInteger(body.after)&&body.after>=0?body.after:0;
+    let receipt=-1,inbox=-1;
+    if(send&&nonce&&text){
+      tasks.push(sql("INSERT OR IGNORE INTO campus_say(uid,seat,sent,nonce,body,audience) SELECT p.uid,p.seat,?,?,?,(SELECT group_concat(uid,',') FROM campus_player WHERE seen>=?) FROM campus_player p WHERE p.session=? AND p.serial=? AND p.seen=? AND NOT EXISTS(SELECT 1 FROM campus_say WHERE uid=p.uid AND sent>?)",now,nonce,text,limit,key,serial,now,now-1400));
+      receipt=tasks.length;
+      tasks.push(sql('SELECT seq FROM campus_say WHERE uid=(SELECT uid FROM campus_player WHERE session=?) AND nonce=?',key,nonce));
+    }
+    if(send||body.hello||serial%53===0){
+      tasks.push(sql('DELETE FROM campus_say WHERE sent<? OR seq<=(SELECT MAX(seq)-96 FROM campus_say)',now-messageTTL));
+    }
+    if(chat){
+      inbox=tasks.length;
+      if(body.hello)tasks.push(sql('SELECT COALESCE(MAX(seq),0) AS seq FROM campus_say'));
+      else tasks.push(sql("SELECT seq,uid,seat,sent,body FROM campus_say WHERE seq>? AND sent>=? AND instr(','||audience||',',','||(SELECT uid FROM campus_player WHERE session=?)||',')>0 ORDER BY seq DESC LIMIT 48",cursor,now-messageTTL,key));
+    }
     tasks.push(sql('SELECT code,opened FROM campus_door WHERE changed>=?',now-90000));
     tasks.push(sql('SELECT seat,uid,pose,serial,seen,(session=?) AS local FROM campus_player WHERE seen>=? ORDER BY seat',key,limit));
     const out=await DB.batch(tasks),rows=out.at(-1).results,local=rows.find(r=>r.local);
@@ -89,6 +128,13 @@ export async function campus(request,DB,now=Date.now()){
     const doors=Object.fromEntries(Object.keys(gates).map(k=>[k,false]));
     for(const {code,opened} of out.at(-2).results)doors[code]=!!opened;
     const players=rows.filter(row=>!row.local).map(row=>({...JSON.parse(row.pose),id:row.uid,seat:row.seat,name:identity(row.seat),stamp:row.seen}));
-    return reply({id:local.uid,seat:local.seat,name:identity(local.seat),players,doors,now,capacity:slots})
+    const updates={};
+    if(chat){
+      const recent=out[inbox].results;
+      updates.after=recent[0]?.seq??cursor;
+      updates.messages=body.hello?[]:recent.reverse().map(r=>({seq:r.seq,id:r.uid,name:identity(r.seat),text:r.body,sent:r.sent}));
+      if(send)updates.receipt=receipt>=0&&out[receipt].results.length?'ok':text&&nonce?'wait':'invalid'
+    }
+    return reply({...updates,id:local.uid,seat:local.seat,name:identity(local.seat),players,doors,now,capacity:slots})
   }catch{return reply({error:'unavailable'},503)}
 }

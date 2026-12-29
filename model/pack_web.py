@@ -36,18 +36,17 @@ html=html[:html.index('<script>\nif(location.protocol')]+'''<script type="module
 # Prepare the renderer and controls in parallel with the larger model download.
 # Keep the import map first so dependency resolution and its CSP hash stay intact.
 html=html.replace('</head>', ''.join('<link rel="modulepreload" href="./'+file+'">' for file in ('game.js','world.js','campus-reader.js','vendor/three.module.min.js','vendor/GLTFLoader.js'))+'</head>')
-if public:
+if public or pages:
  html=re.sub(r'<input id="name"[^>]*>','<span id="identityTag">临时称呼 · 选外套</span>',html)
  html=html.replace('徐汇旧影','徐汇校园').replace('进入校园</button>', '进入公共校园</button>').replace('局域网联机</button>','联机设置</button>')
  html=html.replace('XUHUI &nbsp; / &nbsp; 冬日晴光','XUHUI &nbsp; / &nbsp; 独立制作 · 非校方游戏')
- html=html.replace('沿着梧桐道骑一程，在红楼的长廊留张影。<br>去香樟苑吃份生煎，或在树下弹一会儿琴。','从梧桐大道骑到学思湖，和同学在琴房外廊相遇。<br>免注册，同场玩家可见你的位置和动作。')
+ html=html.replace('沿着梧桐道骑一程，在红楼的长廊留张影。<br>去香樟苑吃份生煎，或在树下弹一会儿琴。','从梧桐大道骑到学思湖，和同学在琴房外廊相遇。<br>免注册。同场可见位置、动作和你发送的消息。')
  html=html.replace('本地漫游</span>','公共校园 · 在线</span>')
 if pages:
  (dist/'.nojekyll').write_bytes(b'')
- html=html.replace('进入校园</button>', '开始单人漫游</button>').replace('局域网联机</button>','项目与下载</button>').replace('本地漫游</span>','单人试玩</span>')
- html=html.replace('XUHUI &nbsp; / &nbsp; 冬日晴光','XUHUI &nbsp; / &nbsp; 单人试玩 · 非校方作品')
+api=os.environ.get('CAMPUS_API','https://guilin-walk-1955-xuhui.morrallkarly-1017.chatgpt.site/api/campus') if pages else './api/campus'
 loader='''window.cloudCampus=true;
-window.staticCampus=%%%PAGES%%%;
+window.githubCampus=%%%PAGES%%%;\nwindow.campusEndpoint=%%%API%%%;
 window.publicCampus=%%%ONLINE%%%;
 const text=document.getElementById('loadText'),bar=document.getElementById('loaded');
 try{
@@ -90,12 +89,12 @@ try{
  const reload=document.createElement('button');
  reload.className='btn primary';reload.textContent='重新加载';
  reload.onclick=()=>location.reload();text.parentNode.append(reload);
- if(window.publicCampus){
+ if(window.publicCampus&&!window.githubCampus){
    const poster=document.createElement('a');poster.className='btn';poster.textContent='先看校园海报';
    poster.href='./poster.png';text.parentNode.append(poster)
  }
 }
-'''.replace('%%%BYTES%%%',str(len(packed))).replace('%%%ONLINE%%%',json.dumps(public)).replace('%%%PAGES%%%',json.dumps(pages))
+'''.replace('%%%BYTES%%%',str(len(packed))).replace('%%%ONLINE%%%',json.dumps(public or pages)).replace('%%%API%%%',json.dumps(api)).replace('%%%PAGES%%%',json.dumps(pages))
 (dist/'start.js').write_text(loader,'utf8')
 html=html.replace('<title>', '<meta name="description" content="在上海师范大学徐汇校区的冬阳下漫步或飞行。与同学相约红楼、骑行桂林路、对打羽毛球，或在香樟苑前弹琴。独立校园游戏，非校方作品。"><title>')
 for source,target in [(src/'model/preview.jpg','preview.jpg'),(src/'桂林路漫游·分享海报.png','poster.png')]:
@@ -108,8 +107,6 @@ if origin:
  import html as markup
  hero=markup.escape(origin,quote=True)+'/preview.jpg'
  html=html.replace('<title>',f'<meta property="og:title" content="桂林路漫游 · 上海师大徐汇校区"><meta property="og:type" content="website"><meta property="og:image" content="{hero}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:description" content="在校门、梧桐道和红楼中自由漫游，与同伴同游徐汇，寻找琴房、学思桥和西操场。独立制作，非校方作品。"><title>')
-if pages:
- html=html.replace('与同学相约红楼','独自走过红楼').replace('与同伴同游徐汇','在徐汇校区自由探索')
 (dist/'index.html').write_text(html,'utf8')
 if pages:
  print('GitHub Pages',len(packed),'bytes')
@@ -124,7 +121,7 @@ with zipfile.ZipFile(lan,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
 双击「局域网联机.cmd」。第一次访问需要加载模型。
 启动窗口保持打开，在游戏首页点“邀请好友”，或进游戏按 H 再选择邀请好友。在列表中选择所用网络的地址，给同学扫二维码或复制完整邀请链接。
 同伴使用同一局域网的设备访问该链接即可，不需要安装游戏或 Node.js。
-最多 16 人。只在可信的网络内分享，收好本次邀请链接。退出时关闭房主启动窗口。重开房间会生成新邀请。
+最多 16 人。点击「聊天」或按回车即可发言，同场玩家都能看到。只在可信的网络内分享，收好本次邀请链接。退出时关闭房主启动窗口。重开房间会生成新邀请。
 如校园无线网开启设备隔离，局域网设备可能互相无法访问。可在允许设备互访的家庭网络或个人热点下使用。
 房主可使用单人游玩.cmd 独自漫游。单人和联机房间分开。
 

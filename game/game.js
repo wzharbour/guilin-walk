@@ -2,6 +2,7 @@ import {qrMatrix} from './vendor/qr.js';
 import { makeWorld } from './world.js';
 import { makeMap } from './map.js';
 import { steps, distance } from './motion.js';
+import { campusChat } from './chat.js';
 import { joinRoom } from './room.js';
 import { visits, postcard, course } from './visits.js';
 import { walkers } from './walkers.js';
@@ -81,11 +82,18 @@ async function init(){
    if(entryId)$('begin').textContent='前往'+sites[entryId].name.split(' · ')[0];
  }
  if(window.cloudCampus){
-   $('shareCampus').hidden=$('shareSpot').hidden=!window.publicCampus&&!window.staticCampus;
+   $('shareCampus').hidden=$('shareSpot').hidden=!window.publicCampus;
  }
  $('loadText').textContent='正在搭建红楼与林荫道…';
  world=await makeWorld(view,data,f=>{$('loaded').style.width=(window.cloudCampus?63+30*clamp(f,0,1):7+81*clamp(f,0,1))+'%'});
  net=joinRoom(p,state,world,toast);
+ if(net.publicAvailable||net.lan){
+   net.talk=campusChat({net,state,p,panel,close,body,node,button,toast});
+   if(net.publicAvailable){
+     $('soloStart').hidden=false;
+     $('soloStart').onclick=e=>{net.toggle(false);launch(e)}
+   }
+ }
  state.localPlayer=p;state.peers=net.peers;
  control=steps(data,world,p,state);
  playground=makePlayground(data,world,control,p,state,net,sounds,toast,refreshHud);
@@ -177,12 +185,14 @@ function stopInput(){
  control?.cancelLook();control?.keys.clear();held.clear();drag=false;touch?.clear();playground?.cancel();
 }
 function close(resume=true){
+ if(state.panel==='chat')net.talk.leave();
  state.panel='';modal.hidden=true;body.replaceChildren();stopInput();
  if(resume&&state.active)pointer();
 }
 function panel(kind,kicker,title,text){
  clearTimeout(timeout);$('toast').hidden=true;
  const old=state.panel;
+ if(old==='chat')net.talk.leave();
  state.panel=kind;stopInput();if(document.pointerLockElement)document.exitPointerLock();
  modal.hidden=false;modal.className=kind;body.replaceChildren();
  if(kicker){const a=document.createElement('div');a.className='over';a.textContent=kicker;body.append(a)}
@@ -204,7 +214,7 @@ function photo(){
  saveCanvas(view,'桂林路漫游 · '+(state.drone?'航拍':locationName));toast('已生成无界面照片');
 }
 function shareCampus(id=''){
- if(!window.publicCampus&&!window.staticCampus)return;
+ if(!window.publicCampus)return;
  // Share only public, fixed camera waypoints. No name, query string,
  // invitation, network address, room code or exact player location is used.
  const origin=location.origin+location.pathname;
@@ -213,7 +223,7 @@ function shareCampus(id=''){
  const street=streetRoute.includes(stop)&&(sites[stop].walk||(state.active?streetMode:filmEntry==='street'));
  const href=origin+(stop?'#scene='+encodeURIComponent(stop)+(film?'&walk=film':street&&!sites[stop].walk?'&walk=street':''):'');
  const label=stop?sites[stop].name:'桂林路漫游';
- panel('share','XUHUI    /    分享校园',label,window.staticCampus?'单人试玩 · 打开链接可独自探索'+(stop?'这个地点。':'同一座校园。')+'游戏进度保存在各自浏览器中。':'这是同一座公共校园。打开链接，点进入即可相遇。'+(stop?'这个链接会带同学到此处集合。':'无需注册、下载或输入房间码。'));
+ panel('share','XUHUI    /    分享校园',label,'这是同一座公共校园。打开链接，点进入即可相遇。'+(stop?'这个链接会带同学到此处集合。':'无需注册、下载或输入房间码。'));
  const wrap=node('div','invite');
  const canvas=node('canvas','qr',wrap),rows=qrMatrix(href),factor=8;
  canvas.ariaLabel='公开游玩二维码';
@@ -229,7 +239,7 @@ function shareCampus(id=''){
    catch{input.focus();input.select();copy.textContent=document.execCommand('copy')?'已复制':'长按或按 Ctrl+C 复制'}
  },true);
  button(row,'保存二维码',()=>saveCanvas(canvas,'桂林路漫游 · '+label+' · 二维码'));
- if(!stop&&!window.staticCampus){
+ if(!stop&&!window.githubCampus){
    const poster=node('a','btn downloadLan',row,'下载分享海报');
    poster.href='./poster.png';poster.download='桂林路漫游·分享海报.png';
  }
@@ -314,15 +324,6 @@ function album(){
  button(row,'打开地图',openMap);button(row,'继续漫游',()=>close());
 }
 function room(){
- if(window.staticCampus){
-   panel('room','GUILIN ROAD    /    GITHUB','单人试玩','这里可以独自探索校园，进度保存在这台设备。需要联机时，可在电脑下载局域网版，和同一网络的同学一起玩。');
-   const row=node('div','btns');
-   button(row,'分享试玩',()=>shareCampus(routeId),true);
-   const repo=node('a','btn downloadLan',row,'项目与下载');
-   repo.href='https://github.com/wzharbour/guilin-walk#readme';repo.target='_blank';repo.rel='noopener noreferrer';
-   button(row,state.active?'继续游玩':'返回首页',close);
-   return
- }
  if(net.publicAvailable){
    panel('room','GUILIN ROAD    /    ONLINE','公共校园',state.active&&net.online?'约好集合点，把地点链接发给同学。按 G 挥手，按 M 查看同伴位置。':'点进入后和其他访客在同一座校园相遇。无需注册、房主或房间码。');
    const card=node('div','publicCard');
@@ -351,10 +352,14 @@ function room(){
      button(meeting,'前往',()=>travel(select.value,currentWalk()),true);
      button(meeting,'分享地点',()=>shareCampus(select.value));
    }
-   node('p','credits',body,'同场上限 48 人，满员时会自动重试。临时称呼、服装、游戏内位置和动作对同场玩家可见。离开或断线超时后角色会消失。进度只保存在本机。');
+   node('p','credits',body,'大厅可容纳 48 人。点「聊天」或按回车发言。同场玩家可见你的临时称呼、外套、位置、动作和发言。'+(net.issue?'当前大厅暂时连不上，可先单人漫游，稍后在这里重新加入。':'离开后角色会消失，进度保留在本机。'));
+   if(window.githubCampus){
+     const repo=node('a','repoLink',body,'项目与下载 ↗');
+     repo.href='https://github.com/wzharbour/guilin-walk#readme';repo.target='_blank';repo.rel='noopener noreferrer'
+   }
    const row=node('div','btns');
    button(row,net.online?'切换单人漫游':'加入公共校园',()=>{
-     net.toggle(!net.online);if(!state.active&&!entryId)$('begin').textContent=net.online?'进入公共校园':'开始单人漫游';close();if(state.active)toast(net.online?'正在连接公共校园':'已切换到单人漫游',1300)
+     net.toggle(!net.online);$('soloStart').hidden=!net.online;if(!state.active&&!entryId)$('begin').textContent=net.online?'进入公共校园':'开始单人漫游';close();if(state.active)toast(net.online?'正在连接公共校园':'已切换到单人漫游',1300)
    });
    button(row,state.active?'分享首页':'邀请同学',()=>shareCampus());button(row,state.active?'继续游玩':'返回首页',()=>close(),true);return
  }
@@ -442,7 +447,7 @@ function activityMenu(){
  }
  const r=node('div','btns');
  button(r,p.landing?'取消降落':p.flying?'降落':'自由飞行',()=>{close();if(state.ride||state.seatMeal||p.tray){freeFly();return}desks.stand();if(state.inside||state.drone){land();control.reset(-227,-62,0,.065)}freeFly()});
- button(r,'打开地图',openMap);button(r,window.staticCampus?'项目与下载':net.publicAvailable?'公共校园':net.lan?'邀请同伴':'局域网联机',room);
+ button(r,'打开地图',openMap);button(r,net.publicAvailable?'公共校园':net.lan?'邀请同伴':'局域网联机',room);
 }
 function menu(){
  panel('menu','FIELD GUIDE    /    操作指南','校园漫游','点击画面锁定鼠标，按 Esc 释放。也可以按住鼠标左键拖动或使用方向键环顾。');
@@ -462,7 +467,7 @@ function menu(){
    const item=node('span','',items);node('b','',item,key);item.append(val)
  }
  const r=node('div','btns');
- button(r,'校园活动',activityMenu);button(r,'校园地图',openMap);button(r,'实景路线',()=>travel(routeId||route[0],currentWalk()));button(r,'桂林路街景',streetWalk);if(window.publicCampus||window.staticCampus)button(r,'分享链接',()=>shareCampus(routeId));button(r,state.drone?'落地':'校园航拍',()=>{close();fly()});button(r,'明信片',album);button(r,window.staticCampus?'项目与下载':net.publicAvailable?'公共校园':net.lan?'邀请好友':'联机指南',room);
+ button(r,'校园活动',activityMenu);button(r,'校园地图',openMap);button(r,'实景路线',()=>travel(routeId||route[0],currentWalk()));button(r,'桂林路街景',streetWalk);if(window.publicCampus)button(r,'分享链接',()=>shareCampus(routeId));button(r,state.drone?'落地':'校园航拍',()=>{close();fly()});button(r,'明信片',album);button(r,window.staticCampus?'项目与下载':net.publicAvailable?'公共校园':net.lan?'邀请好友':'联机指南',room);
  button(r,state.dusk?'切换晴日':'切换日暮',()=>{toggleTime();close()});
  button(r,state.low?'开启高画质':'切换流畅画质',()=>{state.low=!state.low;store.set('low',state.low);world.quality(!state.low);close()});
  button(r,state.sound?'关闭音效':'打开音效',()=>{state.sound=!state.sound;store.set('sound',state.sound);sounds.set(state.sound);close()});
@@ -569,7 +574,7 @@ function openMap(){
  };
  const aim=button(controls,'设为目标',()=>{endRoute();race=null;target=selected;close();toast(detailFor(target))});
  const go=button(controls,'传送到附近',()=>travel(selected),true);
- const invite=net.publicAvailable||window.staticCampus?button(controls,'分享地点',()=>shareCampus(selected)):null;
+ const invite=net.publicAvailable?button(controls,'分享地点',()=>shareCampus(selected)):null;
  render()
 }
 function redrawMap(){
@@ -854,7 +859,7 @@ function setup(){
    if(state.mode){playground.press();return}
    pointer()
  });
- addEventListener('mouseup',e=>{if(e.button===0){drag=false;playground.release()}});
+ addEventListener('mouseup',e=>{if(e.button===0){drag=false;if(!state.panel)playground.release()}});
  let lockedAt=-Infinity;
  document.addEventListener('pointerlockchange',()=>{
    if(document.pointerLockElement===view)lockedAt=performance.now();
@@ -876,6 +881,9 @@ function setup(){
      return;
    }
    if(!state.active)return;
+   if((k==='Enter'||k==='NumpadEnter')&&(net.online||net.lan)&&!(e.target instanceof HTMLButtonElement)){
+     e.preventDefault();if(!e.repeat)net.talk.open();return
+   }
    if(k==='Escape'){stopInput();if(state.mode)playground.stop();else if(state.ride)life.release();else if(state.seatMeal)life.stand();else desks.stand();return}
    if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
    if(state.mode==='piano'){
@@ -904,6 +912,7 @@ function setup(){
  });
  addEventListener('keyup',e=>{
    control.keys.delete(e.code);held.delete(e.code);
+   if(state.panel==='chat')return;
    if(state.mode==='piano')playground.piano.key(e.code,false);
    else if(e.code==='Space')playground.release()
  });

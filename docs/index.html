@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#143f39">
-<meta name="description" content="在上海师范大学徐汇校区的冬阳下漫步或飞行。独自走过红楼、骑行桂林路、对打羽毛球，或在香樟苑前弹琴。独立校园游戏，非校方作品。"><meta property="og:title" content="桂林路漫游 · 上海师大徐汇校区"><meta property="og:type" content="website"><meta property="og:image" content="https://wzharbour.github.io/guilin-walk/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:description" content="在校门、梧桐道和红楼中自由漫游，在徐汇校区自由探索，寻找琴房、学思桥和西操场。独立制作，非校方作品。"><title>桂林路漫游 · 上海师范大学徐汇校区</title>
+<meta name="description" content="在上海师范大学徐汇校区的冬阳下漫步或飞行。与同学相约红楼、骑行桂林路、对打羽毛球，或在香樟苑前弹琴。独立校园游戏，非校方作品。"><meta property="og:title" content="桂林路漫游 · 上海师大徐汇校区"><meta property="og:type" content="website"><meta property="og:image" content="https://wzharbour.github.io/guilin-walk/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:description" content="在校门、梧桐道和红楼中自由漫游，与同伴同游徐汇，寻找琴房、学思桥和西操场。独立制作，非校方作品。"><title>桂林路漫游 · 上海师范大学徐汇校区</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23134640'/%3E%3Cpath d='M3 26H29M6 26V14H11V9L16 6L21 9V14H26V26M11 14V26M21 14V26M14 26V18H18V26M4 14H28' fill='none' stroke='%23ffdf9e' stroke-width='1.4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -28,24 +28,25 @@
   <button id="shareCampus" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.4l6.7-3.9M8.6 13.6l6.7 3.9"/></svg>分享</button>
  </nav>
  <section class="welcome">
-  <div class="over">XUHUI &nbsp; / &nbsp; 单人试玩 · 非校方作品</div>
+  <div class="over">XUHUI &nbsp; / &nbsp; 独立制作 · 非校方游戏</div>
   <h1>桂林路漫游</h1>
-  <p>沿着梧桐道骑一程，在红楼的长廊留张影。<br>去香樟苑吃份生煎，或在树下弹一会儿琴。</p>
+  <p>从梧桐大道骑到学思湖，和同学在琴房外廊相遇。<br>免注册。同场可见位置、动作和你发送的消息。</p>
   <form id="play">
-   <div class="identity"><input id="name" type="text" autocomplete="off" aria-label="游戏昵称" placeholder="你的昵称" maxlength="10"><div id="swatches" aria-label="选择外套颜色"></div></div>
-   <button class="go" id="begin">开始单人漫游</button>
-   <button class="textBtn" id="quickStart" type="button">校园活动</button>
-   <button class="textBtn" id="lobby" type="button">项目与下载</button>
+   <div class="identity"><span id="identityTag">临时称呼 · 选外套</span><div id="swatches" aria-label="选择外套颜色"></div></div>
+   <button class="go" id="begin">进入公共校园</button>
+   <button class="textBtn" id="soloStart" type="button" hidden>单人漫游</button>
+   <button class="textBtn" id="quickStart"  type="button">校园活动</button>
+   <button class="textBtn" id="lobby" type="button">联机设置</button>
   </form>
  </section>
- <footer><span class="status" id="roomStatus">单人试玩</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><span>WASD 移动　·　V 视角　·　M 地图　·　F 飞行　·　B 航拍</span></footer>
+ <footer><span class="status" id="roomStatus">公共校园 · 在线</span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><span>WASD 移动　·　V 视角　·　M 地图　·　F 飞行　·　B 航拍</span></footer>
 </main>
 <section id="hud" hidden>
  <div id="labels"></div>
  <div class="passport corner"><div id="region"><svg><use href="#pin"/></svg><strong id="place">西部 · 一教南侧</strong></div>
  <button id="quest"><span id="mission">校园集章</span><div id="dots"></div><b id="count">0 / 7</b></button></div>
  <button id="miniBox"><canvas width="380" height="380" id="mini"></canvas><span><kbd>M</kbd> 校园地图</span></button>
- <div class="state"><span class="status" id="net"></span><span id="mode"></span><span id="boost" hidden></span></div>
+ <div class="state"><span class="status" id="net"></span><button id="openChat" type="button" aria-label="同场聊天" title="同场聊天（Enter）" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 8h8m-8 4h5"/></svg>聊天<b id="unread" hidden></b></button><span id="mode"></span><span id="boost" hidden></span></div>
  <span id="target" class="float" hidden></span><div id="aim" hidden></div>
  <nav id="itinerary" aria-label="实景路线" hidden>
    <button id="prevScene" title="上一站（[）" aria-label="上一站"><svg><use href="#arr"/></svg></button>

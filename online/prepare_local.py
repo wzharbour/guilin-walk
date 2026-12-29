@@ -25,7 +25,7 @@ def prepare():
     entry=raw.replace(tag,'const shell='+json.dumps(shell,ensure_ascii=True)+';')
     (result/'worker.ts').write_text(entry,encoding='utf8')
     shutil.copyfile(here/'campus.mjs',result/'campus.mjs')
-    shutil.copyfile(here/'drizzle'/'0000_campus.sql',result/'schema.sql')
+    (result/'schema.sql').write_text('\n'.join(p.read_text('utf8') for p in sorted((here/'drizzle').glob('*.sql'))),'utf8')
     config={
         'name':'xuhui-local-test',
         'main':'worker.ts',

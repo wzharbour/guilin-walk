@@ -34,7 +34,8 @@
   <form id="play">
    <div class="identity"><input id="name" type="text" autocomplete="off" aria-label="游戏昵称" placeholder="你的昵称" maxlength="10"><div id="swatches" aria-label="选择外套颜色"></div></div>
    <button class="go" id="begin">进入校园</button>
-   <button class="textBtn" id="quickStart" type="button">校园活动</button>
+   <button class="textBtn" id="soloStart" type="button" hidden>单人漫游</button>
+   <button class="textBtn" id="quickStart"  type="button">校园活动</button>
    <button class="textBtn" id="lobby" type="button">局域网联机</button>
   </form>
  </section>
@@ -45,7 +46,7 @@
  <div class="passport corner"><div id="region"><svg><use href="#pin"/></svg><strong id="place">西部 · 一教南侧</strong></div>
  <button id="quest"><span id="mission">校园集章</span><div id="dots"></div><b id="count">0 / 7</b></button></div>
  <button id="miniBox"><canvas width="380" height="380" id="mini"></canvas><span><kbd>M</kbd> 校园地图</span></button>
- <div class="state"><span class="status" id="net"></span><span id="mode"></span><span id="boost" hidden></span></div>
+ <div class="state"><span class="status" id="net"></span><button id="openChat" type="button" aria-label="同场聊天" title="同场聊天（Enter）" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 8h8m-8 4h5"/></svg>聊天<b id="unread" hidden></b></button><span id="mode"></span><span id="boost" hidden></span></div>
  <span id="target" class="float" hidden></span><div id="aim" hidden></div>
  <nav id="itinerary" aria-label="实景路线" hidden>
    <button id="prevScene" title="上一站（[）" aria-label="上一站"><svg><use href="#arr"/></svg></button>

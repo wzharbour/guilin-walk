@@ -6,6 +6,12 @@ export function joinRoom(p,state,world,toast){
  const net={online:!!window.publicCampus,publicAvailable:!!window.publicCampus,lan:!window.cloudCampus&&location.protocol!=='file:'&&new URLSearchParams(location.search).has('join'),invites:[],peers:new Map(),ready:false,seat:0,id:'local',match:null};
  let cloud,ws,id,delay=1000,retry;
  const transmit=m=>{if(net.online){cloud?.queue(m);return}if(ws?.readyState===1&&ws.bufferedAmount<4096)ws.send(JSON.stringify(m))};
+ net.say=body=>{
+   if(!state.active||!net.ready||document.hidden)return false;
+   if(net.online)return cloud.queue({type:'chat',body});
+   if(!net.lan||ws?.readyState!==1||ws.bufferedAmount>4096)return false;
+   ws.send(JSON.stringify({type:'chat',body}));return true
+ };
  const listPeople=()=>{
    const row=$('rosterLine');if(!row)return;
    const people=[...net.peers.values()].map(q=>q.next?.name).filter(Boolean);
@@ -35,12 +41,13 @@ export function joinRoom(p,state,world,toast){
    for(const item of [$('net'),$('roomStatus')]){
      if(item.textContent!==message)item.textContent=message;item.classList.toggle('off',net.lan&&!net.ready||!!net.issue);
    }
-   const title=window.staticCampus?'项目与下载':net.publicAvailable?(net.online?'联机设置':'公共校园'):net.lan?'邀请好友':'局域网联机';
+   net.onStatus?.();
+   const title=net.publicAvailable?(net.online?'联机设置':'公共校园'):net.lan?'邀请好友':'局域网联机';
    if($('lobby').textContent!==title)$('lobby').textContent=title;
    if(!state.active&&$('identityTag'))$('identityTag').textContent=net.online?'临时称呼 · 选外套':'单人漫游 · 选外套';
    if($('liveCount'))$('liveCount').textContent=message;
    if($('myName'))$('myName').textContent=net.name||'进入后自动分配';
-   if($('party'))$('party').textContent=window.staticCampus?'项目':net.lan?'邀请好友':'局域网';
+   if($('party'))$('party').textContent=net.lan?'邀请好友':'局域网';
  };
  function setDoor(key,open){
    if(Object.hasOwn(world.doors,key))world.doors[key].open=open;
@@ -100,13 +107,18 @@ export function joinRoom(p,state,world,toast){
        for(const r of msg.players)updatePeer(r);
        for(const key of net.peers.keys())if(!msg.players.some(r=>r.id===key))leave(key);
      }
+     if(msg.type==='chat'){
+       if(state.active)net.onChat?.(msg);
+       if(msg.id===net.id)net.onReceipt?.('ok')
+     }
+     if(msg.type==='receipt')net.onReceipt?.(msg.status);
      if(msg.type==='door')setDoor(msg.id,msg.open);
      if(msg.type==='event'&&msg.player&&msg.player.id!==id){
        updatePeer(msg.player);net.onEvent?.(msg.player,msg.kind,msg.args)
      }
    };
    ws.onclose=()=>{
-     net.ready=false;for(const key of net.peers.keys())leave(key);
+     net.onReceipt?.('lost');net.ready=false;for(const key of net.peers.keys())leave(key);
      status();clearTimeout(retry);retry=setTimeout(connect,delay);delay=Math.min(delay*1.5,7000);
    };
  }
