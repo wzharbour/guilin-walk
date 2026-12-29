@@ -140,7 +140,9 @@ function refreshHud(){
  $('flight').hidden=!state.drone||state.clean;
 }
 function pointer(){
- if(coarse()||state.panel||!state.active||state.mode==='piano'||document.pointerLockElement||!view.requestPointerLock)return;
+ // A framed stop uses drag-to-look. Keep the cursor available for the
+ // itinerary when returning from chat, sharing or another overlay.
+ if(routeId||coarse()||state.panel||!state.active||state.mode==='piano'||document.pointerLockElement||!view.requestPointerLock)return;
  try{view.requestPointerLock()?.catch(()=>{})}catch{}
 }
 let travelSerial=0,pendingArrival=null;
@@ -872,6 +874,12 @@ function setup(){
  $('shareCampus').onclick=()=>shareCampus();
  $('prevScene').onclick=()=>stepRoute(-1);$('nextScene').onclick=()=>stepRoute(1);
  $('routeStop').onclick=()=>streetMode?streetWalk():movieMode?filmWalk():openMap();$('exitTour').onclick=endRoute;
+ // A pointer click on a route arrow should not turn the next Enter into
+ // a second step. Preserve keyboard focus when navigating with Tab.
+ $('itinerary').addEventListener('click',e=>{
+   const action=e.target.closest('button');
+   if(e.detail>0&&action&&action===document.activeElement)action.blur()
+ });
  $('shareSpot').onclick=()=>shareCampus(routeId);$('shotSave').onclick=photo;
  $('fly').onclick=freeFly;$('backFly').onclick=land;
  $('play').onsubmit=e=>launch(e);$('quickStart').onclick=e=>launch(e,true);$('lobby').onclick=room;
