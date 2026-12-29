@@ -35,6 +35,35 @@ const detailFor=id=>sites?.[id]?.description||visits[id]?.task||({
 })[id]||'街景观景点 · 可按 P 拍照';
 const view=$('view'),hint=$('hint'),tag=$('target'),modal=$('overlay'),body=$('body');
 let route=[],routeId='',entryId='',routeOrigin,movieMode=false,filmEntry=false,streetMode=false;
+// Public waypoints only. Multiple compositions can refer to a single POI.
+// Frame numbers are permanent link identifiers. Append new views at the end.
+const westFrames=[
+ ['schoolDeck','商学院木栈道',[-56.71,-87.763,-54.456,5.172,-103.57,77]],
+ ['safetyCourt','保卫处前院',[-40.75,-88.57,-38.72,3.57,-99.43,85]],
+ ['bannerWalk','学思西路牌',[-44.2,-87.84,-66.8,3.22,-88.22,82]],
+ ['garden','为人师表花坛',[-315.19,-70.724,-325.2,1.82,-83.45,92]],
+ ['planeClock','方钟草坪',[-297.5,-72.2,-298.2,6.1,-56.4,79]],
+ ['fieldClock','梧桐与绿砖',[-293.52,-74.12,-310.34,5.635,-54.23,85]],
+ ['basketWalk','球场斑马线',[-342.863,-38.853,-328.243,3.353,-25.515,89]],
+ ['firstPath','红楼小径',[-238.13,-113.81,-257.67,2.11,-111.32,80]],
+ ['archiveDoor','档案馆正门',[-304,-107.811,-304,6.98,-124,81]],
+ ['archiveBend','档案馆弯道',[-328.543,-115.477,-298.89,3.155,-115.884,79]],
+ ['cedarIsland','雪松环岛',[-339.18,-99.56,-339,10.72,-116,78]],
+ ['camphorCourt','香樟步道',[-348.717,-38.981,-389.563,4.192,-31.21,82]],
+ ['sarah','萨拉门前',[-447.73,25.25,-459.45,2.444,17.849,76]],
+ ['serviceLane','餐厅拱窗',[-457.68,4.1,-450.11,4.1,-0.3,89]],
+ ['serviceLane','侧门车棚',[-455.68,-5.84,-443.49,5.11,2.55,87]],
+ ['serviceLane','巷尾公寓',[-454.82,-0.83,-456.8,4.38,-41,78]],
+ ['plumDining','桃李居街角',[-449.98,0.61,-464,4.2,-13.58,88]],
+ ['plumDining','桃李居长窗',[-451.65,-8.98,-465.1,3.64,-15.25,78]],
+ ['dormBalcony','西八阳台',[-456.935,-11.238,-461.74,16.722,-46.63,81]],
+ ['yellowBox','黄格路口',[-452.52,-24.69,-466.7,4.2,-36.5,83]],
+ ['yellowBox','围栏与窄巷',[-453.17,-34,-445.923,3.93,-45.91,88]],
+ ['chefWall','小厨师弧墙',[-453.28,-40.6,-446.64,4.3,-39.7,82]],
+ ['chefWall','转角消防栓',[-452.89,-36.7,-444.5,3.39,-42.59,84]],
+ ['netLane','绿网通道',[-445.026,-41.95,-445.25,3.74,-50,82]]
+].map(([id,name,lens],index)=>({id,name,lens,index,number:String(index+1).padStart(2,"0")}));
+let activeFrame=null,entryFrame=null;
 const streetRoute=['gateBridge','canal','guilinStreet','streetBus','financeFront','newGate','postgate','turnstile','safetyCourt','finance','schoolDeck','bannerWalk','international','whiteHouse','campusScreen','lawnWalk','redWalk','meet','statue','motto','adminTower','westOffice','westFork','rostrum','westCorner','fieldClock','planeClock','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','xuesiGate','dormLane','camphorCourt','xiangPorch','sarah','serviceLane','plumDining','dormBalcony','yellowBox','chefWall','netLane'];
 const movieRoute=['eastArrival','eastPath','auditorium','musicCourt','redPorch','bridgeLight','shoreTree','thirdGlass','newGate','xuesi','runningLane','archiveDoor'];
 const chosenRoute=()=>streetMode?streetRoute:movieMode?movieRoute:route;
@@ -81,7 +110,9 @@ async function init(){
    const params=new URLSearchParams(location.hash.slice(1)),scene=params.get('scene');
    filmEntry=params.get('walk')==='street'&&streetRoute.includes(scene)?'street':params.get('walk')==='film'&&movieRoute.includes(scene);
    entryId=canInvite(scene)?scene:'';
-   if(entryId)$('begin').textContent='前往'+sites[entryId].name.split(' · ')[0];
+   entryFrame=westFrames.find(f=>f.id===entryId&&f.number===params.get('frame'))||null;
+   if(entryFrame)filmEntry=false;
+   if(entryId)$('begin').textContent='前往'+(entryFrame?.name||sites[entryId].name.split(' · ')[0]);
  }
  if(window.cloudCampus){
    $('shareCampus').hidden=$('shareSpot').hidden=!window.publicCampus;
@@ -180,7 +211,7 @@ function launch(e,quick=false){
  refreshHud();net.transmitPosition();
  if(quick==='tour'||entryId&&!quick){
    const named=entryId&&(route.includes(entryId)||sites[entryId].walk||filmEntry==='street');
-   travel(quick==='tour'&&!named?route[0]:entryId||route[0],filmEntry);return
+   travel(quick==='tour'&&!named?route[0]:entryId||route[0],filmEntry,entryFrame);return
  }
  if(quick){activityMenu();return}pointer();
  toast(coarse()?'左手移动，右手滑动转向。点「活动」直达场地。':'靠近门口按 E　·　K 校园活动　·　F 起飞　·　H 操作指南',3600);
@@ -225,8 +256,11 @@ function shareCampus(id=''){
  const stop=canInvite(id)?id:entryId&&!state.active?entryId:null;
  const film=movieRoute.includes(stop)&&(state.active?movieMode:filmEntry===true);
  const street=streetRoute.includes(stop)&&(sites[stop].walk||(state.active?streetMode:filmEntry==='street'));
- const href=origin+(stop?'#scene='+encodeURIComponent(stop)+(film?'&walk=film':street&&!sites[stop].walk?'&walk=street':''):'');
- const label=stop?sites[stop].name:'桂林路漫游';
+ const frame=state.active?activeFrame:entryFrame;
+ const shot=frame&&stop===frame.id?frame:null;
+ const suffix=shot?'&frame='+shot.number:film?'&walk=film':street&&!sites[stop].walk?'&walk=street':'';
+ const href=origin+(stop?'#scene='+encodeURIComponent(stop)+suffix:'');
+ const label=shot?shot.name:stop?sites[stop].name:'桂林路漫游';
  panel('share','XUHUI    /    分享校园',label,'这是同一座公共校园。打开链接，点进入即可相遇。'+(stop?'这个链接会带同学到此处集合。':'无需注册、下载或输入房间码。'));
  const wrap=node('div','invite');
  const canvas=node('canvas','qr',wrap),rows=qrMatrix(href),factor=8;
@@ -235,7 +269,7 @@ function shareCampus(id=''){
  const g=canvas.getContext('2d');g.fillStyle='white';g.fillRect(0,0,canvas.width,canvas.height);g.fillStyle='#153e38';
  rows.forEach((line,y)=>{for(let x=0;x<line.length;x++)if(+line[x])g.fillRect((x+4)*factor,(y+4)*factor,factor,factor)});
  const card=node('div','details',wrap);
- node('strong','',card,film?'光影路线直达链接':street?'桂林路街景直达链接':stop?'地点直达链接':'公开游玩链接');
+ node('strong','',card,shot?'西部寻景直达链接':film?'光影路线直达链接':street?'桂林路街景直达链接':stop?'地点直达链接':'公开游玩链接');
  const input=node('input','',card);input.readOnly=true;input.value=href;input.ariaLabel='公开游玩链接';input.onclick=()=>input.select();
  const row=node('div','btns',card);
  const copy=button(row,'复制链接',async()=>{
@@ -254,16 +288,16 @@ function shareCampus(id=''){
 const streetFov={newGate:43};
 const portraitViews={
  schoolDeck:[-56.71,-87.763,-54.456,5.172,-103.57,77],
- safetyCourt:[-39.573,-88.535,-37.9,2.216,-98.91,86],
- bannerWalk:[-43.881,-88.459,-65.736,3.328,-92.887,78],
- planeClock:[-297.29,-72.879,-298.433,3.851,-56.81,64],
+ safetyCourt:[-40.75,-88.57,-38.72,3.57,-99.43,95],
+ bannerWalk:[-44.2,-87.84,-66.8,3.22,-88.22,86],
+ planeClock:[-297.5,-72.2,-298.2,6.1,-56.4,79],
  sarah:[-447.73,25.25,-459.45,2.444,17.849,76],
  serviceLane:[-453.52,10.06,-455.86,6.848,-15.436,78],
  plumDining:[-451.782,-11.71,-464.46,3.648,-12.792,82],
  dormBalcony:[-456.935,-11.238,-461.74,16.722,-46.63,81],
  yellowBox:[-451.211,-22.91,-462.832,5.151,-36.328,81],
  chefWall:[-451.288,-42.688,-447.157,2.56,-39.265,76],
- netLane:[-444.968,-42.454,-445.26,3.324,-49.291,88],
+ netLane:[-445.026,-41.95,-445.25,3.74,-50,82],
  islandCat:[202.553,5.292,203.126,.867,3.641,47],
  lakeFlowers:[211.848,5.149,222.5,2.42,13.1,67],
  streetBus:[12.415,-24.91,9.77,1.834,-12.8,76],
@@ -292,13 +326,19 @@ const portraitViews={
  garden:[-315.19,-70.724,-325.2,1.82,-83.45,92],
  archiveBend:[-325.699,-115.544,-296.6,3.885,-116.263,84],
  firstPath:[-237.94,-113.903,-253.863,2.855,-111.139,84],
- cedarIsland:[-338.81,-92.751,-339,7.216,-116,88],
+ cedarIsland:[-339.18,-99.56,-339,10.72,-116,78],
  basketWalk:[-342.863,-38.853,-328.243,3.353,-25.515,89],
  enamel:[-209.149,-72.137,-207.64,2.205,-68.751,78],
  bowenGate:[-373.59,-96.36,-379.11,6.1,-102.94,91],
  life:[-225.055,-69.667,-227,9.052,-89.972,87]
 };
 function framing(site,screenRatio=world.camera.aspect){
+ if(activeFrame?.id===site.id){
+   const [x,z,u,y,v,fov]=activeFrame.lens;
+   // Match the print's vertical field at 3:4 and leave room for signs on tall phones.
+   const wide=Math.min(98,fov+Math.max(0,.75-screenRatio)*34);
+   return {...site,x,z,yaw:Math.atan2(x-u,z-v),pitch:Math.atan2(y-1.696,Math.hypot(x-u,z-v)),wide}
+ }
  if(!site.photo&&!site.walk&&!streetMode)return site;
  if(screenRatio>=.9){
    const wide=site.wide||streetFov[site.id];
@@ -317,18 +357,19 @@ addEventListener('resize',()=>{
  if(routeId&&world&&innerHeight>0)state.photoFov=framing(sites[routeId],innerWidth/innerHeight).wide||61
 });
 function setRoute(id){
- if(!id){movieMode=false;streetMode=false}
- const list=chosenRoute();
- routeId=id;routeOrigin=id?framing(sites[id]):null;state.photoFov=id?routeOrigin.wide||61:0;const index=list.indexOf(id);
+ if(!id){movieMode=false;streetMode=false;activeFrame=null}
+ const list=activeFrame?westFrames:chosenRoute();
+ routeId=id;routeOrigin=id?framing(sites[id]):null;state.photoFov=id?routeOrigin.wide||61:0;const index=activeFrame?activeFrame.index:list.indexOf(id);
  $('itinerary').hidden=index<0;
  document.body.classList.toggle('takingPhoto',index>=0);
  if(index>=0){
-   setText($('routeIndex'),(streetMode?'街景  ':movieMode?'光影  ':'实景  ')+String(index+1).padStart(2,'0')+' / '+list.length);
-   setText($('routeName'),sites[id].name);
+   setText($('routeIndex'),(activeFrame?'寻景  ':streetMode?'街景  ':movieMode?'光影  ':'实景  ')+String(index+1).padStart(2,'0')+' / '+list.length);
+   setText($('routeName'),activeFrame?.name||sites[id].name);
  } 
 }
 function stepRoute(delta){
  if(state.ride||p.tray||state.mode||state.desk||state.drone||p.flying)return;
+ if(activeFrame){visitFrame(westFrames[(activeFrame.index+delta+westFrames.length)%westFrames.length]);return}
  const list=chosenRoute(),index=list.indexOf(routeId);
  travel(list[index<0?(delta>0?0:list.length-1):(index+delta+list.length)%list.length],currentWalk())
 }
@@ -445,11 +486,29 @@ function streetWalk(){
  }
  const r=node('div','btns');button(r,'校园活动',activityMenu);button(r,'返回漫游',()=>close());
 }
+function visitFrame(frame){travel(frame.id,false,frame)}
+function frameWalk(){
+ panel('street','XUHUI    /    西部寻景','从木栈道到绿网通道','跟着 24 个实拍角度看徐汇西部。用左右按钮换站，点站名返回目录。拖动画面能自由环顾，走出取景点或按 X 结束。');
+ const top=node('div','btns');
+ if(activeFrame)button(top,'恢复当前构图',()=>visitFrame(activeFrame),true);
+ button(top,'从商学院出发',()=>visitFrame(westFrames[0]),!activeFrame);
+ button(top,'前往桃李居',()=>visitFrame(westFrames[16]));
+ const stops=node('div','reelList');
+ for(const frame of westFrames){
+   const b=button(stops,'',()=>visitFrame(frame));b.dataset.frame=frame.number;
+   if(activeFrame===frame)b.setAttribute('aria-current','step');
+   node('b','',b,frame.number);node('span','',b,frame.name)
+ }
+ const r=node('div','btns');button(r,'校园活动',activityMenu);button(r,'返回漫游',()=>close());
+}
 function activityMenu(){
  panel('activities','XUHUI    /    课余时光','校园活动');
  const fav=node('div','favTrips');
  const road=button(fav,'桂林路街景',streetWalk);
  road.id='streetTour';node('small','',road,'商学院 · 一教 · 西操场 · 桃李居　'+streetRoute.length+' 站');
+ const frames=button(fav,'西部寻景',frameWalk);frames.id='westFrames';
+ frames.style.gridColumn='1 / -1';frames.style.minHeight='64px';
+ node('small','',frames,'按实拍角度走访西部 · 24 个机位');
  const daily=button(fav,'校园生活',life.menu,true);
  node('small','',daily,'骑车 · 逛街 · 食堂点餐 · 取外卖');
  const visit=button(fav,'光影打卡',filmWalk);
@@ -634,14 +693,17 @@ function approachGrid(s){
  return points
 }
 function arrivalPoint(s,seat){
- if(!seat&&!net.peers.size)return [s.x,s.z];
+ const height=.082+(s.level||0)*4.12;
+ // A solo visit must reject the same trunks, walls and parked vehicles as a group arrival.
+ if(!seat&&!net.peers.size&&!control.blocked(s.x,s.z,height))return [s.x,s.z];
  let available=0;
  const t=Math.cos(s.yaw),u=Math.sin(s.yaw);
  let choice;
  const peers=Array.from(net.peers.values(),o=>o.next||o);
  for(const [dx,dz] of approachGrid(s)){
    const x=s.x+t*dx+u*dz,z=s.z-u*dx+t*dz;
-   if((Math.abs(x)<9.4&&Math.abs(s.x)>9.4)||control.blocked(x,z,.082+(s.level||0)*4.12))continue;
+   if((Math.abs(x)<9.4&&Math.abs(s.x)>9.4)||control.blocked(x,z,height))continue;
+   if((s.photo||s.walk)&&control.blocked(x-u*.53,z-t*.53,height+1.58,.11,true))continue;
    if(!peers.some(q=>Math.abs(q.y-(s.level||0)*4.12)<2&&Math.hypot(x-q.x,z-q.z)<.68)){
      choice=choice||[x,z];if(available>=seat)return [x,z]
    }
@@ -649,14 +711,15 @@ function arrivalPoint(s,seat){
  }
  return choice||[s.x,s.z]
 }
-function travel(id,film=false){
+function travel(id,film=false,frame=null){
+ activeFrame=frame?.id===id?frame:null;
  pendingArrival=null;
  travelSerial++;
  movieMode=film===true&&movieRoute.includes(id);
  streetMode=streetRoute.includes(id)&&(film==='street'||sites[id]?.walk===true);
  life.clear();desks.stand();
  const s=framing(sites[id]);target=id;selected=id;race=null;
- const framed=s.photo||streetMode;
+ const framed=s.photo||streetMode||!!activeFrame;
  setRoute(framed?id:'');
  if(games.includes(id)){
    land();close(false);action=null;target=null;playground.start(id);
@@ -676,7 +739,7 @@ function travel(id,film=false){
  refreshHud();close(!framed);
  if(framed){
    if(document.pointerLockElement)document.exitPointerLock();
-   net.transmitPosition();toast(detailFor(id),1590)
+   net.transmitPosition();toast(activeFrame?activeFrame.name+'　·　点站名可恢复构图':detailFor(id),1590)
  }else {net.transmitPosition();toast(s.name+'　·　'+detailFor(id))}
 }
 function earn(id,extra=''){
@@ -873,7 +936,7 @@ function setup(){
  $('startTour').onclick=e=>launch(e,'tour');
  $('shareCampus').onclick=()=>shareCampus();
  $('prevScene').onclick=()=>stepRoute(-1);$('nextScene').onclick=()=>stepRoute(1);
- $('routeStop').onclick=()=>streetMode?streetWalk():movieMode?filmWalk():openMap();$('exitTour').onclick=endRoute;
+ $('routeStop').onclick=()=>activeFrame?frameWalk():streetMode?streetWalk():movieMode?filmWalk():openMap();$('exitTour').onclick=endRoute;
  // A pointer click on a route arrow should not turn the next Enter into
  // a second step. Preserve keyboard focus when navigating with Tab.
  $('itinerary').addEventListener('click',e=>{

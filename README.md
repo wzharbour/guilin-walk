@@ -24,6 +24,10 @@
 
 点开链接后选择「前往」，可直接在取景点开始。按 **K → 桂林路街景** 选一站，按 **[** 或 **]** 前后切换。手机可以点左右箭头。街景路线 44 站、实景路线 49 站。两条路线有 29 站重合，共 64 个位置，含 63 个专设取景点和商学院集合点。
 
+### 西部寻景
+
+按 **K → 西部寻景** 可沿 24 个实拍角度从[商学院木栈道](https://wzharbour.github.io/guilin-walk/#scene=schoolDeck&frame=01)走到[绿网通道](https://wzharbour.github.io/guilin-walk/#scene=netLane&frame=24)。想看[保卫处前院](https://wzharbour.github.io/guilin-walk/#scene=safetyCourt&frame=02)、[档案馆正门](https://wzharbour.github.io/guilin-walk/#scene=archiveDoor&frame=09)或[桃李居长窗](https://wzharbour.github.io/guilin-walk/#scene=plumDining&frame=18)，点站名即可选站。转动镜头后，点站名再选「恢复当前构图」。公开链接只包含游戏地点和预设机位编号。现场建筑、植物与路况按游戏尺度做了取舍。
+
 [GitHub 手机海报](./桂林路漫游·单人海报.png)　·　[游玩二维码](./GitHub单人试玩二维码.png)
 
 ## 选择玩法
