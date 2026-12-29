@@ -362,7 +362,7 @@ body:not([data-motion=walk]) #jumpTouch,body:not([data-game=""]) #jumpTouch,body
 #itinerary #exitTour{font-size:24px;line-height:1;padding:6px 12px}
 #itinerary #shotSave{border-radius:23px;background:#f7d49a;color:#103934}
 #shotSave kbd{background:#ffffff5c;margin:0 3px 0 0}
-body.takingPhoto #hud :is(.keys,.state,#aim,#hint,#target,#race){display:none}
+body.takingPhoto #hud :is(.keys,.state:has(#openChat[hidden]),#mode,#boost,#aim,#hint,#target,#race){display:none}
 #choices button[data-id] small{flex-shrink:0}
 #choices button{line-height:1.38}
 @media(max-width:840px){
@@ -626,6 +626,54 @@ body:has(#streetlight:not([hidden])) #toast{top:19vh}
 #openChat{display:inline-flex;gap:5px;align-items:center;color:#ffd294;white-space:nowrap;border-left:1px solid #fff4d84f;padding:7px 0 7px 10px;margin-block:-7px}
 #unread{background:#ffd08b;color:#143e38;padding:2px 5px;border-radius:50px;line-height:1.25;font-size:10px}
 #openChat:hover{color:white}
+/* Keep the same chat control and unread count when joining from a photo link.
+   On touch screens, place it below the passport, clear of the two thumbs. */
+body.takingPhoto #hud .state{left:28px;top:122px;bottom:auto;transform:none}
+body.takingPhoto #openChat{min-height:36px}
+#place{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#quest{white-space:nowrap}
+@media(max-width:580px){
+ #quest{gap:5px}
+ #dots{gap:3px}
+ #dots i{width:7px;height:7px}
+ #hud .state :is(#mode,#boost){display:none}
+ #hud .state{font-size:11px;gap:6px;padding:7px 9px;left:8px}
+ body:not(.takingPhoto) #hud .state{max-width:calc(100vw - 153px)}
+ #hud .keys{gap:9px;padding-inline:10px;right:8px}
+ #openChat{padding-left:7px}
+}
+@media(max-width:370px){
+ #openChat svg,#dots{display:none}
+ #hud .state{font-size:10px;padding-inline:6px;gap:4px}
+ #hud .keys{gap:8px;padding-inline:8px}
+ body:not(.takingPhoto) #hud .state{max-width:calc(100vw - 151px)}
+}
+@media(max-height:460px){
+ #miniBox kbd{display:none}
+}
+@media(pointer:coarse) and (min-width:581px) and (max-width:680px){
+ #hud .state{left:56%}
+}
+@media(pointer:coarse) and (max-width:580px){
+ #touch :is(#stick,#jumpTouch,#downTouch){bottom:max(8vh,53px)}
+ #touch #upTouch{bottom:calc(max(8vh,53px) + 72px)}
+}
+@media(max-width:720px),(max-height:570px){
+ body.takingPhoto #hud .state{top:100px;left:12px;padding:8px 12px;gap:8px;font-size:12px}
+ body.takingPhoto #toast{top:150px;font-size:13px;max-width:86vw;padding:8px 14px}
+}
+@media(max-width:370px){
+ body.takingPhoto #hud .state{font-size:11px;padding-inline:8px;gap:6px}
+}
+@media(pointer:coarse) and (max-width:840px){
+ body.takingPhoto #touch :is(#stick,#jumpTouch){bottom:max(8vh,calc(62px + max(12px,env(safe-area-inset-bottom))))}
+}
+@media(max-height:460px) and (pointer:coarse){
+ body.takingPhoto #stick{width:94px}
+ body.takingPhoto #quest{display:none}
+ body.takingPhoto #hud .state{top:64px}
+ body.takingPhoto #toast{top:114px;max-width:55vw}
+}
 #mode:has(+ #boost[hidden]){white-space:nowrap}
 #play:has(#soloStart:not([hidden])) .textBtn{margin-left:17px}
 .repoLink{font-size:13px;color:#276257;text-underline-offset:4px}
@@ -659,7 +707,7 @@ body:has(#streetlight:not([hidden])) #toast{top:19vh}
 .chatFoot{justify-content:space-between;gap:6px;color:#567165;font-size:12px;margin-top:10px;line-height:1.4}
 .chatFoot span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .chatFoot .overLimit{color:#ad321b}
-@media(min-width:721px) and (max-width:1160px){.state:has(#openChat:not([hidden])){bottom:77px}}
+@media(pointer:fine) and (min-width:721px) and (max-width:1160px){.state:has(#openChat:not([hidden])){bottom:77px}}
 @media(max-width:720px){
  #play:has(#soloStart:not([hidden])) .textBtn{margin-left:8px;font-size:12px}
  #play:has(#soloStart:not([hidden])) .go{font-size:14px;padding-inline:12px}
