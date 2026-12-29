@@ -2,7 +2,7 @@
 def gardenHouses(number,ring):
     # Two narrow three-storey garden buildings, with a small gate canopy and a
     # stone plinth. Door and windows remain aligned with their individual plots.
-    group('花坛 · '+str(number)+' 号浅色旧舍',campusZone,'stone')
+    group('花坛 · '+str(number)+' 号浅色旧舍',campusZone,'wall')
     p,q=sorted(ring,key=lambda p:p[1])[-2:]
     width=math.dist(p,q)
     depth=abs(ringArea(ring))/width
@@ -101,7 +101,7 @@ def whiteHouseWalk():
     flat('#98948b',-33.098,10.429,3.284,6.657,.071)
     streetDrain(-49.166,14.679,0,.073)
     manhole(-36.571,18.771,.073)
-    for i,(u,v,scale) in enumerate([(-58.77,10.313,1.09),(-62.597,5.895,1.143),(-30.417,9.876,1.063),(-43.226,4.719,1.35),(-54.096,24.725,1.07),(-35.257,24.64,1.197),(-64.515,24.14,1.07),(-81.4,10.82,1.04),(-89.641,10.58,1.09)]):
+    for i,(u,v,scale) in enumerate([(-58.77,10.313,1.09),(-62.597,5.895,1.143),(-30.417,9.876,1.063),(-43.226,4.719,1.35),(-46.461,24.725,1.07),(-35.257,24.64,1.197),(-64.515,24.14,1.07),(-81.4,10.82,1.04),(-89.641,10.58,1.09)]):
         plant4(u,v,'香樟',scale)
     group()
 

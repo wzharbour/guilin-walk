@@ -37,6 +37,13 @@ def footprint(oid,name,storeys,use,ring):
     w,d=map(float,hi-lo)
     zone=precinct(x,z);key=oid-863132000
     if key==757:return xuesiHouses()
+    if key==764:
+        # Leave a service road between the deep balconies and the curved kitchen.
+        # A measured georeference isn't available. Set back the south wall by
+        # 6.7 m and taper the offset to 2.6 m behind the north courtyard.
+        ring=[[u,v-2.6-min(1,max(0,(v+57)/15))*4.1] for u,v in ring]
+        lo=np.min(ring,0);hi=np.max(ring,0);x,z=map(float,(lo+hi)*.5)
+        w,d=map(float,hi-lo)
     campus=zone!=district
     name=name.replace('上海师范大学','') if name else ''
     name=buildingNames.get(key,name)
@@ -47,7 +54,7 @@ def footprint(oid,name,storeys,use,ring):
     if not storeys:storeys=heights.get(key,rng.choice([3,4,5,5,6]) if campus else (rng.choice([6,6,6,6,7,11,14,17]) if (x<-620 or x>383 or z>287 or z<-352) else 6))
     try:n=min(25,int(float(storeys)))
     except:n=5
-    n=max(1,n)
+    n={764:12,758:4}.get(key,max(1,n))
     if max(d,w)<12:n=min(2,n)
     if key in [715,765]:n=2
     level=3.16 if key in residences or key in range(780,788) else 3.74 if campus else 3.06
@@ -66,6 +73,7 @@ def footprint(oid,name,storeys,use,ring):
     col=paint.get(key,col)
     if key in residences:col=('#cd9977','#d5ad8b','#b86a55','#b9644c','#d8ad83')[key%5]
     if 780<=key<=787 or 862888776<=oid<=862888793:col=('#e5d7b7','#dacda8','#e1d4bd')[key%3]
+    if key in (764,758):col='#a95236' if key==764 else '#ccbaa0'
     group((name or ('教学与生活组团' if campus else '周边建筑'))+' · '+str(oid),zone,'wall')
     ext(col,ring,H,top='#8e8a80')
     if len(ring)>3:
@@ -86,13 +94,19 @@ def footprint(oid,name,storeys,use,ring):
         a,b=[pp(s*(L/2-D*.24),0,ridge) for s in [-1,1]]
         for quad in [[q1,q2,a],[q2,q3,b,a],[q3,q4,b],[q4,q1,a,b]]:poly(tile,quad)
         beam('#55504a',a,b,.12,n=5)
+        if campus:pitchTrim([q1,q2,q3,q4],[a,b])
     elif min(w,d)>13:
+        rooftop=[]
         for i in range(min(4,int(w/11))):
             u=x+(i-1)*5;v=z+rng.uniform(-.16,.16)*d
-            if within(u,v,ring):
+            if all(within(u+du,v+dv,ring) for du in (-1.92,1.92) for dv in (-1.92,1.92)):
+                rooftop.append((u,v))
                 box('#b9b2a4',u,H+.97,v,3.26,1.72,3.32)
                 box('#7c7e77',u,H+1.91,v,3.46,.23,3.5)
                 if i==1:upright('#a4a193',u,H+1.97,v,.083,3.9,5)
+        if campus:surveyParapet(ring,H+.16,rooftop,key)
+    elif campus and min(w,d)>6:
+        surveyParapet(ring,H+.16,[],key)
     spans=list(zip(ring,ring[1:]+ring[:1]))
     south=max(spans,key=lambda ab:(ab[0][0]-ab[1][0])*.86+abs(ab[0][0]-ab[1][0])*.14)
     for a,b in spans:
@@ -100,6 +114,10 @@ def footprint(oid,name,storeys,use,ring):
         if L<.01:continue
         ux=(b[0]-a[0])/L;uz=(b[1]-a[1])/L
         lineHit(a[0],a[1],b[0],b[1],.18,H)
+        if key==764 and (a,b)==south:
+            westEight(Front((a[0]+b[0])/2,(a[1]+b[1])/2,atan2(uz,-ux)),L,H)
+            group('西八 · 北面与侧墙',lifeZone,'wall')
+            continue
         if L<3.18:continue
         def facade(color,u,y,ww,hh,depth):
             def v(ds,dh):return a[0]+ux*(u+ds)+uz*depth,y+dh,a[1]+uz*(u+ds)-ux*depth

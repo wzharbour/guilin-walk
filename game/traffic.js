@@ -1,15 +1,18 @@
 // Road coordinates run north (-z) to south (+z). Every car, lamp and bike
 // uses a linked mesh; an entire lane never incurs one draw call per driver.
 import {qrMatrix} from './vendor/qr.js';
+import {roadway} from './service.js';
+import timetable from './timetable.js';
 export function streets(T,scene,data){
   const scratch=new T.Object3D(),transform=new T.Matrix4(),pos=new T.Vector3();
-  const {sin,cos,abs,max,min,hypot,sqrt}=Math;
-  const cars=[],batches=[],bikes=[],lights=[];
-  const cycle=26,controllers=[-219,-85,284];
-  let localTime=0,simTime=0,phase=-1,motorEnabled=true,previous=null,period=-1;
+  const {sin,cos,abs,min,hypot}=Math;
+  const batches=[],bikes=[],lights=[];
+  const service=roadway(data,timetable);
+  const {cars,buses,crossings,dwell,signal,controllers}=service;
+  let phase=-1;
   const mats=[0xf43f36,0xffad31,0x32ed9f];
   const signals=new T.InstancedMesh(new T.CircleGeometry(.146,13),new T.MeshBasicMaterial({side:T.DoubleSide}),64);
-  const lamps=new T.InstancedMesh(new T.PlaneGeometry(.348,.09),new T.MeshBasicMaterial({color:0xff3329}),128);
+  const lamps=new T.InstancedMesh(new T.PlaneGeometry(.348,.09),new T.MeshBasicMaterial({color:0xff3329}),160);
   const shadow=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x161d23,transparent:true,depthWrite:false,opacity:.46}),110);
   for(const obj of [signals,lamps,shadow]){
     obj.count=0;obj.frustumCulled=false;obj.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(obj)
@@ -19,15 +22,91 @@ export function streets(T,scene,data){
     scratch.scale.set(dimX,dimY,1);scratch.updateMatrix();
     mesh.setMatrixAt(mesh.count++,scratch.matrix)
   }
+  // All vehicle details share batches across the two directions. Canvas
+  // textures are made only once. No redraws or new materials during a stop.
+  const trim=[];
+  function badge(w,h,count,draw){
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const ctx=cv.getContext('2d');draw(ctx,w,h);
+    const ink=new T.CanvasTexture(cv);ink.colorSpace=T.SRGBColorSpace;
+    const m=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+      map:ink,alphaTest:.42,side:T.DoubleSide,toneMapped:false}),count);
+    m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    trim.push(m);scene.add(m);return m
+  }
+  const door=badge(64,192,48,(g,w,h)=>{
+    g.fillStyle='#101b23';g.fillRect(0,0,w,h);
+    g.fillStyle='#345563';g.fillRect(4,4,56,167);
+    g.fillStyle='#537c88';g.fillRect(4,4,56,41);
+    g.fillStyle='#14272f';g.fillRect(3,48,58,3);
+    g.fillStyle='#ffcc56';for(const y of [118,145])g.fillRect(4,y,56,4);
+    g.fillStyle='#a9babc';g.fillRect(4,177,56,5)
+  });
+  const hub=badge(128,128,272,(g,w,h)=>{
+    g.translate(64,64);
+    for(const [r,c] of [[63,'#838c90'],[58,'#cbd2d1'],[52,'#40474a'],[24,'#9ca5a9']]){
+      g.beginPath();g.fillStyle=c;g.arc(0,0,r,0,Math.PI*2);g.fill()
+    }
+    for(let i=0;i<6;i++){
+      g.rotate(Math.PI/3);
+      g.fillStyle='#b7c0be';g.fillRect(19,-5,36,11);
+      g.fillStyle='#414544';g.fillRect(13,-3,6,6)
+    }
+  });
+  const slate=(label,school=false)=>badge(512,80,24,(g,w,h)=>{
+    g.fillStyle=school?'#194460':'#101818';g.fillRect(0,0,w,h);
+    g.fillStyle=school?'#fff7d7':'#ffbf48';
+    g.font='bold 62px "Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(label,w/2,h*.54,w-18)
+  });
+  const north=slate('43  南浦大桥'),south=slate('43  虹漕南路江安路'),school=slate('校园专线',true);
+  const blink=badge(4,4,64,g=>{g.fillStyle='#ffba2b';g.fillRect(0,0,4,4)});
+  function trimVehicle(c,z,d2,high){
+    const {x,theta,side,bus,coach,large}=c;
+    if(bus){
+      const display=side>0?north:south;
+      put(display,x,2.609,z-5.99*side,theta+Math.PI,1.938,.295);
+      put(display,x+1.329*side,2.335,z-1.915*side,theta+Math.PI/2,2.106,.306);
+      put(display,x,2.64,z+5.982*side,theta,1.16,.207);
+      // Sliding plug doors first lift away from the rubber seals. The
+      // pavement-side yellow indicator flashes again just before departure.
+      const u=c.open;
+      for(const k of [-1,1]){
+        for(const at of [-4.953,.322]){
+          put(door,x+side*(1.354+.068*min(1,u*5)),1.478,
+            z+side*(at+k*(.311+.465*u)),theta+Math.PI/2,.611,2.191)
+        }
+      }
+      if((c.wait>0||c.leaving>0)&&Math.floor(service.time*2.8)%2){
+        const sign=c.leaving>0||c.wait>5.91?-1:1;
+        put(blink,x+side*sign,1.54,z+side*6.02,theta,.144,.16);
+        put(blink,x+side*sign*1.06,.731,z-side*6.025,theta+Math.PI,.087,.18)
+      }
+    }else if(coach){
+      put(school,x,1.65,z-side*6.018,theta+Math.PI,1.685,.283);
+      put(school,x,2.656,z+side*5.943,theta,1.52,.249);
+      for(const i of [-1,1])put(school,x+side*i*1.344,1.15,z,theta+i*Math.PI/2,2.64,.405)
+    }
+    if(d2>(high?68:39)**2)return;
+    const radius=large?.464:.327,diameter=radius*1.393;
+    const a=large?(coach?-3.41:-3.54):-1.447,b=large?(coach?2.965:2.736):1.413;
+    for(let s=-1;s<=1;s+=2){
+      scratch.rotation.set(0,theta+s*Math.PI/2,s*(c.spin+side*(z-c.z)/radius),'YXZ');
+      scratch.scale.set(diameter,diameter,1);
+      for(let j=0;j<2;j++){
+        scratch.position.set(x+s*side*(large?1.404:1.013),.067+radius,z+side*(j?b:a));
+        scratch.updateMatrix();hub.setMatrixAt(hub.count++,scratch.matrix)
+      }
+    }
+  }
   function register(m,mode){
     m.castShadow=false;m.receiveShadow=true;m.frustumCulled=false;
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    if(mode==='motor'){
+    if(mode==='motor'||mode==='cityBus'||mode==='coach'){
       batches.push(m);
       for(let i=0;i<m.count;i++){
         m.getMatrixAt(i,transform);pos.setFromMatrixPosition(transform);
-        cars.push({mesh:m,x:pos.x,z:pos.z,side:Math.sign(pos.x),rate:abs(pos.x)>3?8.3:10.66,
-          v:0,brake:false,theta:pos.x<0?Math.PI:0,delay:0})
+        service.vehicle(m,pos.x,pos.z,mode)
       }
     }else if(mode==='rental'){
       for(let i=0;i<m.count;i++){
@@ -75,22 +154,7 @@ export function streets(T,scene,data){
       if(center==null)continue;
       lights.push({x,z,side,center})
     }
-    // There is no overtaking. Keep the same car ahead when the lane wraps.
-    for(const c of cars){
-      c.origin=c.z;c.v=c.rate;
-      let near=Infinity;
-      for(const other of cars){
-        if(c===other||abs(other.x-c.x)>.07)continue;
-        const gap=((c.z-other.z)*c.side+1240)%1240;
-        if(gap<near){near=gap;c.ahead=other}
-      }
-    }
-    updateSignals()
-  }
-  function signal(center){
-    const t=(simTime+(center===-85?0:center<0?9:17))%cycle;
-    const walk=t>=16&&t<24;
-    return {walk,t,car:t<12?2:t<14.6?1:0,left:walk?24-t:t<16?16-t:cycle+16-t}
+    service.ready();updateSignals()
   }
   function updateSignals(){
     signals.count=0;
@@ -100,40 +164,13 @@ export function streets(T,scene,data){
         put(signals,x+k*side,[5.678,5.315,4.946][car],z+side*.276,side<0?Math.PI:0);
         signals.setColorAt(signals.count-1,new T.Color(mats[car]))
       }
-      if(!walk||t<22.2||Math.floor(t*3.3)%2===0){
+      if(!walk||t<28.2||Math.floor(t*3.3)%2===0){
         put(signals,x-.344*side,(walk?2.389:2.737)+.045,z+.027*side,-Math.PI/2*side);
         signals.setColorAt(signals.count-1,new T.Color(mats[walk?2:0]))
       }
     }
     signals.instanceMatrix.needsUpdate=true;
     if(signals.instanceColor)signals.instanceColor.needsUpdate=true
-  }
-  // A speed envelope to the leader, stop line and any crossing pedestrians.
-  // It remains conservative at low frame rates and does not teleport queues.
-  function trafficStep(dt,p,peers){
-    simTime+=dt;
-    const stages=controllers.map(signal);
-    for(const c of cars){
-      let free=c.ahead?((c.z-c.ahead.z)*c.side+1240)%1240-6.91:Infinity;
-      for(let i=0;i<controllers.length;i++){
-        const ctr=controllers[i],q=stages[i],stop=ctr===-85?12.72:17.9;
-        const g=(c.z-ctr)*c.side-stop;
-        if(g<-.001||g>54||q.car===2)continue;
-        if(q.car===1&&g<c.v*c.v/8.42+.25)continue;
-        free=min(free,max(0,g))
-      }
-      function yieldTo(o){
-        if(!o||o.y>2.15||o.flying&&o.y>1.97||abs(c.x-o.x)>(o.mode==='bike'?2.64:2.188))return;
-        const g=(c.z-o.z)*c.side;if(g>0&&g<43)free=min(free,max(0,g-(o.mode==='bike'?4.583:3.941)))
-      }
-      yieldTo(p);if(peers?.size)for(const o of peers.values())yieldTo(o);
-      const target=min(c.rate,sqrt(2*3.78*max(0,free)),max(0,free)*2.91);
-      c.brake=target<c.v-.28||target<.35;
-      c.v+=max(-5.15*dt,min(2.56*dt,target-c.v));
-      const step=min(c.v*dt,max(0,free));
-      c.v=dt>0?step/dt:c.v;c.z-=c.side*step;
-      if(c.z< -770)c.z+=1240;if(c.z>470)c.z-=1240
-    }
   }
   function renderBike(b,x,y,z,a,idx){
     scratch.position.set(x,y,z);scratch.rotation.set(0,a,0);scratch.scale.set(1,1,1);scratch.updateMatrix();
@@ -142,38 +179,34 @@ export function streets(T,scene,data){
   }
   function riding(x,y,z,yaw){return [x-.227*sin(yaw),y,z-.227*cos(yaw),yaw-Math.PI/2]}
   function update(dt,eye,p,s,peers,seeing,high=true){
-    localTime+=dt;
-    const synced=Number.isFinite(s.epoch),stamp=synced?(s.epoch+performance.now())*.001:0;
-    let left=min(.15,dt);
-    if(synced){
-      // Reproduce the server's current traffic phase including waiting queues.
-      // Do not move a visible car back to its origin at a period boundary.
-      const duration=cycle*8,series=Math.floor(stamp/duration);
-      if(previous==null||stamp-previous>1.45||stamp-previous<-.8||
-        (period!==series&&abs(eye.x)>320&&eye.y<35)){
-        for(const c of cars){c.z=c.origin;c.v=c.rate;c.brake=false}
-        simTime=0;period=series;left=stamp%duration;
-        while(left>.1){trafficStep(.1,null,null);left-=.1}
-        previous=stamp
-      }else{
-        left=max(0,stamp-previous);previous=max(previous,stamp)
-      }
-    }else previous=null;
-    while(left>.000001){const step=min(.035,left);trafficStep(step,p,peers);left-=step}
-    const ph=Math.floor(simTime*5);
+    service.advanceTime(dt,p,s,peers);
+    const {time,blend}=service;
+    const ph=Math.floor(time*5);
     if(ph!==phase){phase=ph;updateSignals()}
     // Physics and network phase are independent of a car's draw distance.
     // A reflection pass supplies the union of camera and mirror views.
     const vehicleRange=eye.y>36?640:high?192:132;
     const range2=vehicleRange*vehicleRange;
-    motorEnabled=abs(eye.x)<vehicleRange+9;
+    const motorEnabled=abs(eye.x)<vehicleRange+9;
     lamps.count=shadow.count=0;
+    for(const m of trim)m.count=0;
     for(const m of batches)m.count=0;
     if(motorEnabled)for(const c of cars){
-      if((c.x-eye.x)**2+(c.z-eye.z)**2>range2||seeing&&!seeing.sphere(c.x,1,c.z,3.1))continue;
-      put(c.mesh,c.x,.067,c.z,c.theta);
-      put(shadow,c.x,.085,c.z,0,2.056,4.38,-Math.PI/2);
-      if(c.brake)for(const k of [-1,1])put(lamps,c.x+k*.513,.749,c.z+2.303*c.side,c.theta)
+      if(!c.live)continue;
+      const z=c.prevZ+(c.z-c.prevZ)*blend;
+      const d2=(c.x-eye.x)**2+(z-eye.z)**2;
+      if(d2>range2||seeing&&!seeing.sphere(c.x,c.large?1.83:1,c.z,c.large?6.68:3.1))continue;
+      put(c.mesh,c.x,.067,z,c.theta);
+      put(shadow,c.x,.085,z,0,c.large?2.718:2.056,c.large?11.64:4.38,-Math.PI/2);
+      if(c.brake)for(const k of [-1,1]){
+        if(c.large)put(lamps,c.x+k*1.036,1.026,z+(c.bus?6.02:5.972)*c.side,c.theta,.126,.387);
+        else put(lamps,c.x+k*.513,.749,z+2.303*c.side,c.theta)
+      }
+      trimVehicle(c,z,d2,high)
+    }
+    for(const m of trim){
+      m.visible=m.count>0;
+      if(m.visible)m.instanceMatrix.needsUpdate=true
     }
     for(const m of batches){
       m.visible=m.count>0;
@@ -210,8 +243,8 @@ export function streets(T,scene,data){
     return best
   }
   function blocked(x,z,y,r){
-    if(abs(x)>8.66||y>1.71)return false;
-    return cars.some(c=>abs(x-c.x)<1.015+r&&abs(z-c.z)<2.355+r)
+    if(abs(x)>9.78+r||y>3.78)return false;
+    return cars.some(c=>c.live&&y<(c.large?3.78:1.71)&&abs(x-c.x)<(c.large?1.42:1.015)+r&&abs(z-c.z)<c.half+r)
   }
-  return {register,finish,update,bikes,cars,plate,scan,verify,nearby,blocked,signal}
+  return {register,finish,update,bikes,cars,buses,crossings,dwell,plate,scan,verify,nearby,blocked,signal}
 }

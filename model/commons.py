@@ -53,7 +53,7 @@ def gymnasium(ring):
             box('#59737a',u,7.604,z+s*.071,3.814,3.84,.048)
             for dx in [-1.84,-.918,0,.918,1.84]:box('#bdba9e',u+dx,7.604,z+s*.156,.051,3.973,.114)
             for y in [6.94,8.315]:box('#cdbfa1',u,y,z+s*.156,3.719,.077,.116)
-            if s<0 or abs(u)>3:
+            if s<0 or abs(u-X)>3:
                 box('#724333',u,2.71,z+s*.216,2.816,2.67,.098)
                 box('#49626c',u,2.71,z+s*.282,2.625,2.495,.078)
                 for k in [-.89,0,.89]:box('#e7d6b0',u+k,2.71,z+s*.35,.072,2.5,.112)
@@ -65,10 +65,54 @@ def gymnasium(ring):
             box('#a4614d',xx,5.615,z,.386,11.25,.765)
             box('#e9d9b8',xx,6.395,z+s*.391,.313,9.41,.081)
             box('#9ca895',xx,5.43,z-s*.39,.283,10.79,.114)
+    # Continuous double-skin roof. Keep the opaque envelope independent
+    # of the indoor-only sports layer, including during low-detail flight.
+    group('羽毛球馆 · 双坡立边金属屋面与端墙',activities,'wall')
+    ridge=13.37
+    half=15.49
+    slope=.133
+    for s in (-1,1):
+        def roof_strip(x,h,width,r0,r1,thick,top,side,under):
+            v0,v1=sorted((s*r0,s*r1))
+            corners=[(x+u,ridge+h-slope*abs(v)+a,Z+v)
+                     for a in (-thick,0)
+                     for u,v in ((-width/2,v0),(width/2,v0),(width/2,v1),(-width/2,v1))]
+            # Use the same winding order as a solid box.
+            faces(side,corners,quadbox[2:])
+            poly(top,[corners[k] for k in quadbox[1]])
+            poly(under,[corners[k] for k in quadbox[0]])
+        roof_strip(X,0,82.04,0,half,.235,'#65747b','#414f55','#ded6c3')
+        for j in range(-32,33):
+            roof_strip(X+j*1.255,.079,.078,.12,half-.018,.092,'#85959c','#44525b','#505962')
+        roof_strip(X,.105,82.21,0,.39,.124,'#8a9598','#4c585b','#606c72')
+        for u in [-1,1]:
+            roof_strip(X+40.98*u,.066,.129,0,half,.335,'#afb4ac','#5e6e72','#d5d0c5')
+        # End gables span the opening above the narrow walls.
+        gable=[(X+u,yy,Z+v) for u in (s*w*.5-.17,s*w*.5+.17)
+               for v,yy in [(-14.95,10.993),(14.95,10.993),(0,13.2)]]
+        faces('#a7553e',gable,[(0,1,2),(3,5,4),(0,3,4,1),(1,4,5,2),(2,5,3,0)])
+        box('#dfd9c3',X+s*40.31,11.056,Z,.216,.264,30.124)
+        for k in range(-7,8):
+            h=1.85-.13*abs(k*1.71)
+            if h>.14:box('#cb8768',X+s*40.348,11.14+h*.5,Z+k*1.71,.117,h,.129)
+        box('#505d62',X,11.116,Z+s*15.445,82.28,.262,.213)
+        box('#bac1b9',X,11.238,Z+s*15.55,82.36,.067,.076)
+        for u in (-38,-22,-10,10,22,38):
+            beam('#868d86',(X+u,11.15,Z+s*15.465),(X+u,10.72,Z+s*15.257),.078,n=7)
+            upright('#928f81',X+u,.11,Z+s*15.257,.078,10.63,7)
+    box('#d1cdbb',X,12.937,Z,81.68,.28,.653)
+    # Raised ridge ventilators, end returns, louvers and rain caps. Their
+    # lower edge is seated in the roof, not floating over the two pitches.
+    for j in range(-2,3):
+        u=X+j*14.73
+        box('#54646c',u,ridge+.21,Z,8.018,.646,1.672)
+        for side in (-1,1):
+            for k in range(3):box('#8e9c9f',u,ridge+.098+k*.149,Z+side*.877,8.166,.058,.119)
+            box('#c1c3b9',u+side*4.038,ridge+.254,Z,.109,.67,1.766)
+        box('#9faaac',u,ridge+.612,Z,8.433,.188,2.113)
+        box('#c3cdcb',u,ridge+.721,Z,8.519,.064,.19)
     group('羽毛球馆 · 大跨桁架与吊灯',activities,'sports')
     for s in [-1,1]:
-        poly('#60635f',[(X+u,12.96-abs(v)*.126,Z+v) for u,v in [(-41,0),(41,0),(41,s*15.27),(-41,s*15.27)]])
-        poly('#d1cbbb',[(X+u,12.865-abs(v)*.126,Z+v) for u,v in [(-41,0),(41,0),(41,s*15.27),(-41,s*15.27)]])
         for j in range(5):
             box('#89867a',X,12.788-abs(j*3.03)*.126,Z+s*(.249+3.03*j),81,.18,.1)
     for i in range(-5,6):

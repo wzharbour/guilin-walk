@@ -143,7 +143,7 @@ def planter(x, z, length, seed):
                              (fx + .06, fy + .032, fz - .033)])
 
 
-def bench(x, z, angle=0):
+def bench(x, z, angle=0, base=0):
     """木条长椅，默认朝向 +Z。"""
     from math import cos, sin
 
@@ -151,7 +151,7 @@ def bench(x, z, angle=0):
     iron = '#304943'
 
     def at(u, y, v):
-        return x + c * u + s * v, y, z - s * u + c * v
+        return x + c * u + s * v, y+base, z - s * u + c * v
 
     def slat(col, u, y, v, width, height, depth):
         box(col, *at(u, y, v), width, height, depth, angle)

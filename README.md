@@ -12,25 +12,40 @@
 
 [为人师表](https://wzharbour.github.io/guilin-walk/#scene=garden)　·　[方钟草坪](https://wzharbour.github.io/guilin-walk/#scene=fieldClock)　·　[篮球场](https://wzharbour.github.io/guilin-walk/#scene=basketWalk)　·　[一教后街](https://wzharbour.github.io/guilin-walk/#scene=firstPath)　·　[档案馆](https://wzharbour.github.io/guilin-walk/#scene=archiveDoor)　·　[学思园](https://wzharbour.github.io/guilin-walk/#scene=xuesiGate)　·　[香樟苑](https://wzharbour.github.io/guilin-walk/#scene=xiangPorch)
 
-点开链接后选择「前往」，可直接在取景点开始。按 **K → 桂林路街景** 选一站，按 **[** 或 **]** 前后切换。手机可以点左右箭头。街景路线有 29 站，和实景路线共用部分机位。
+## 商学院、桃李居和宿舍巷
 
-[分享手机海报](./桂林路漫游·单人海报.png)　·　[单人试玩二维码](./GitHub单人试玩二维码.png)
+在[商学院木栈道](https://wzharbour.github.io/guilin-walk/#scene=schoolDeck)看紫色校牌和收拢的伞，往旁边走，保卫处门前停着白色巡逻车和红色消防车。沿一排灯旗和截干梧桐向西，过了方钟草坪，可以从香樟苑拐进食堂后街。
+
+认准酒红色 SARAH 雨棚，沿黄虚线走到桃李居。看见白栏杆阳台后往右拐，路口的圆墙上有个跑步的小厨师。过了黄色网格线，宿舍旁的绿棚小巷可以一直走通。
+
+[保卫处](https://wzharbour.github.io/guilin-walk/#scene=safetyCourt)　·　[学思西路](https://wzharbour.github.io/guilin-walk/#scene=bannerWalk)　·　[萨拉欢乐餐厅](https://wzharbour.github.io/guilin-walk/#scene=sarah)　·　[桃李居](https://wzharbour.github.io/guilin-walk/#scene=plumDining)　·　[宿舍阳台](https://wzharbour.github.io/guilin-walk/#scene=dormBalcony)　·　[圆墙彩绘](https://wzharbour.github.io/guilin-walk/#scene=chefWall)　·　[绿网通道](https://wzharbour.github.io/guilin-walk/#scene=netLane)
+
+在[桂林路站台](https://wzharbour.github.io/guilin-walk/#scene=streetBus)等公交，车停稳后可以看见乘客从前门上车、后门下车。校车与轿车也会经过。走到[学思湖畔](https://wzharbour.github.io/guilin-walk/#scene=islandCat)，看看长椅旁的橘猫。交通班次、学生与小动物均为游戏模拟。
+
+点开链接后选择「前往」，可直接在取景点开始。按 **K → 桂林路街景** 选一站，按 **[** 或 **]** 前后切换。手机可以点左右箭头。街景路线 44 站、实景路线 49 站。两条路线有 29 站重合，共 64 个位置，含 63 个专设取景点和商学院集合点。
+
+[GitHub 手机海报](./桂林路漫游·单人海报.png)　·　[游玩二维码](./GitHub单人试玩二维码.png)
 
 ## 选择玩法
 
 | 入口 | 怎么玩 |
 | --- | --- |
-| [GitHub Pages 主入口](https://wzharbour.github.io/guilin-walk/) | 电脑或手机使用支持 WebGL 2 和 gzip 解压流的浏览器。压缩模型约 23 MB，首次加载还需地图和程序。默认进入公共校园，也可点「单人漫游」独自游玩。地点链接只分享取景点。 |
+| [GitHub Pages 主入口](https://wzharbour.github.io/guilin-walk/) | 电脑或手机使用支持 WebGL 2 和 gzip 解压流的浏览器。压缩模型约 24.8 MB，首次加载还需地图和程序。默认进入公共校园，也可点「单人漫游」独自游玩。地点链接只分享取景点。 |
 | [公共校园](https://guilin-walk-1955-xuhui.morrallkarly-1017.chatgpt.site/) | 原入口和 GitHub 使用同一个 48 人大厅。联机状态和文字聊天由公共校园服务同步。网络受限时可在 GitHub 首页点单人漫游。 |
 | 本机与局域网 | 下方步骤可从源码启动。房主和同伴使用同一个允许设备互访的可信网络，手机可以扫描房主页面的邀请二维码。 |
 
-点「聊天」或按 **Enter**，用系统分配的临时称呼向同场玩家发言。每条最多 80 字。支持静音、屏蔽和清空本机消息。新同学进场看不到此前的内容。公共服务短暂缓冲消息以便同步，详情见 [联机实现](online/README.md)。不要发送个人信息。
+点「聊天」或按 **Enter**，用系统分配的临时称呼向同场玩家发言。公共校园可选 96 个集合点。每条消息最多 80 字。支持静音、屏蔽和清空本机消息。新同学进场看不到此前的内容。公共服务短暂缓冲消息以便同步，详情见 [联机实现](online/README.md)。不要发送个人信息。
 
 手机左手移动，右手拖动视角。电脑用 **WASD** 移动、**V** 切换视角、**E** 互动、**M** 搜地点、**K** 选活动或街景、**F** 飞行、**B** 航拍。按 **H** 可调整画质和转向。不同站点的进度各自保存。
+
+按 **H** 调整第一人称视野，切换「稳定视角」可减少步行起伏。飞行时按 **E** 上升、**Q** 下降。按 **F** 寻找落点，或在开阔的地面上方停稳后继续按住 **Q**。移动、上升或按 **F** 均可中止自动降落。
 
 <a id="download"></a>
 
 ## 下载与开发
+
+[从 GitHub 下载离线版、局域网版或可编辑的 Blender 模型](https://github.com/wzharbour/guilin-walk/releases/latest)。离线版可在电脑上直接打开。使用局域网版时，房主需要 Node.js。
+
 
 [下载项目源码和压缩模型](https://github.com/wzharbour/guilin-walk/archive/refs/heads/main.zip)。下载后由下方命令生成单人文件、局域网游戏包和 Blender 场景。图册和海报属于另行整理的分享资料。
 
@@ -53,6 +68,7 @@ node server.cjs
 - `model/` 是 Blender 生成脚本与布局数据。用安装了中文字体的 Blender 4.3 在后台运行 `blender --background --factory-startup --python-exit-code 1 --python model/build.py`。脚本会生成或覆盖 `model/Xuhui.blend` 和游戏模型、布局，修改过的工程请先另存。生成时的中文字体会影响字形。
 - `python model/pack_web.py --pages` 从游戏目录生成 `docs/`。Pages 以 main 分支的 docs 为发布源。跨站联机只允许指定的 GitHub 来源。自行部署时，请设置自己的 `CAMPUS_API` 并调整后端允许来源。更换站点时可用环境变量 `CAMPUS_URL` 指定分享图的绝对网址前缀。
 - `python model/pack_offline.py` 可生成单文件离线版。联机服务的本地调试方法见 [online](online/README.md)。
+- 交通模拟由 game/service.js 驱动。编辑线路或车辆后运行 `node model/schedule.mjs` 刷新联机用的车流快照。
 - [建模依据与范围](建模依据与范围.md)　·　[详细操作说明](游玩说明.md)
 
 ## 署名与许可

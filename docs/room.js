@@ -85,7 +85,8 @@ export function joinRoom(p,state,world,toast){
    if(net.online){cloud?.send();return}
    if(!state.active||!net.ready)return;
    transmit({type:'state',x:p.x,y:p.y,z:p.z,yaw:p.dir,speed:p.speed,name:p.name,color:p.color,action:p.wave>0?'wave':p.air>.05?'jump':'',
-     mode:p.mode||'',bike:p.bike,tray:p.tray,flying:!!p.flying,kick:p.kick,swing:p.swing,tap:p.tap,hand:p.hand,match:net.match});
+     mode:p.mode||'',bike:p.bike,tray:p.tray,flying:!!p.flying,
+     ...(p.flying?{wings:p.wings,flare:p.flare,bank:p.bank,glideSpeed:p.glideSpeed}:{}),kick:p.kick,swing:p.swing,tap:p.tap,hand:p.hand,match:net.match});
  }
  function emit(kind,...args){
    if(!state.active||!net.ready)return;
@@ -196,6 +197,13 @@ export function joinRoom(p,state,world,toast){
      q.x+=(r.x+(q.dx||0)*ahead-q.x)*t;q.z+=(r.z+(q.dz||0)*ahead-q.z)*t;q.y+=(r.y-q.y)*t;
      q.dir+=Math.atan2(Math.sin(r.yaw-q.dir),Math.cos(r.yaw-q.dir))*t;
      q.air=r.action==='jump'?Math.max(.08,q.y-.04):0;q.wave=+(r.action==='wave');q.speed=r.speed;
+     const wings=r.flying?(r.wings??1):0;
+     const landed=q.flying&&!r.flying&&Math.abs(r.y-q.y)<2.1;
+     q.settle=landed?.31:Math.max(0,(q.settle||0)-dt);
+     q.wings=landed?0:(q.wings??wings)*(1-t)+wings*t;
+     q.flare=(q.flare||0)*(1-t)+(r.flare||0)*t;
+     q.bank=(q.bank||0)*(1-t)+(r.bank||0)*t;
+     q.glideSpeed=r.flying?(r.glideSpeed??r.speed):undefined;
      Object.assign(q,{mode:r.mode,bike:r.bike,tray:r.tray,seated:['piano','desk','meal','bike'].includes(r.mode),kick:r.kick,swing:r.swing,flying:r.flying,tap:r.tap,hand:r.hand});
      const atKeys=r.mode==='piano'&&state.mode==='piano';
      const d=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z),visible=state.active&&d>.44&&d<(net.peers.size>14?84:144)&&!(atKeys&&state.pianoCam);

@@ -136,19 +136,24 @@ export const brickwork=`
       diffuseColor.rgb*=1.+nearWall*(.138*(speck.a-.5)+.103*(stain.b-.5)+.116*(stain.a-.5))-.48*soot;
       if(col.r>col.g*1.81&&col.r>.25&&col.g>.051&&col.b<.172){
         vec2 p=st*vec2(3.93,12.836);
-        float fade=1.-smoothstep(.316,.998,max(fwidth(p.x),fwidth(p.y)));
+        // Integrate narrow mortar joints over the pixel before the alternating
+        // row shift, whose discontinuity would otherwise give false derivatives.
+        vec2 px=clamp(fwidth(p),vec2(.015),vec2(1.));
+        float fade=1.-smoothstep(.316,.998,max(px.x,px.y));
         p.x+=.5*mod(floor(p.y),2.);
         p+=vec2(speck.g-.5,crack.g-.5)*vec2(.022,.049);
         float seed=hash(floor(p));
         vec2 a=abs(fract(p)-.5);
         float edge=max((a.x-.485)*3.29,a.y-.463);
-        float mortar=smoothstep(-.021,.013,edge)*fade;
-        float lip=(1.-smoothstep(.0,.031,abs(edge+.039)))*fade;
+        vec2 gap=vec2(.014,.038), dist=.5-a;
+        vec2 coverage=clamp((gap-dist)/px+.5,0.,1.)-clamp((-gap-dist)/px+.5,0.,1.);
+        float mortar=(1.-(1.-coverage.x)*(1.-coverage.y))*fade;
+        float lip=(1.-smoothstep(.0,.031,abs(edge+.039)))*fade*(1.-smoothstep(.045,.187,px.y));
         float granular=.297*(speck.r-.5)+.154*(speck.g-.5)+.142*(speck.b-.5);
         vec3 shade=mix(vec3(.83,.71,.66),vec3(1.186,1.26,1.35),seed);
         diffuseColor.rgb*=mix(vec3(1.),shade,fade*.82+nearWall*.155);
         diffuseColor.rgb*=1.+granular*nearWall+lip*(fract(p.y)>.5?.113:-.162);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.565,.422,.321)*(.77+.331*speck.b),.50*mortar);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.565,.422,.321)*(.77+.331*speck.b),.381*mortar);
       }else if(col.b>col.r*1.278&&col.g>.059&&col.g<.35){
         vec3 eyeRay=normalize(worldPos-cameraPosition);
         vec3 reflected=reflect(eyeRay,normalize(cross(dFdx(worldPos),dFdy(worldPos))));

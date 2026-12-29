@@ -19,7 +19,7 @@ def create_envelope():
                     if d>r+.55:continue
                     heights[j,i]=max(heights[j,i],math.ceil(2*(h-min(3.1,d*d*.119))))
             continue
-        if surface in ('city','type','glass','terrazzo','litter','fan','fixture','lighting','shade','grass','road','paving','water','inside','study'):continue
+        if surface in ('motor','cityBus','coach','rental','city','type','glass','terrazzo','litter','fan','fixture','lighting','shade','grass','road','paving','water','inside','study'):continue
         me=ob.data
         vertices=np.empty(len(me.vertices)*3,dtype=np.float32);me.vertices.foreach_get('co',vertices)
         M=np.asarray(ob.matrix_world,dtype=np.float32)

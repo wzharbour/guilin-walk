@@ -1,5 +1,5 @@
 """桂林路漫游 • Blender 4.3+. 在空的 Blender 进程中执行本脚本。"""
-import bpy,sys,random,math,struct,json,bmesh
+import bpy,sys,random,math,struct,json,bmesh,os,gc
 import numpy as np
 from pathlib import Path
 from math import pi,sin,cos,sqrt,atan2,tau
@@ -111,14 +111,25 @@ source("courts.py")
 source("shade.py")
 source('approach.py')
 source('crossing.py')
+source('roofs.py')
 source('west_archives.py')
 source('west_gardens.py')
 source('west_houses.py')
+source('west_lane.py')
+source('painted_corner.py')
+source('student_walk.py')
+source('finance_yard.py')
+source('xuesi_yard.py')
 for file in ('landmarks.py','street.py','nature.py','lake.py','district.py','avenues.py','dining.py','quarter.py','gardencity.py','thresholds.py','shopfronts.py','landscape.py'):
     source(file)
 group()
 source('photowalk.py')
 source('courtyards.py')
+source('atlas.py')
+source('lakeside.py')
+studentStreet()
+securityDesk()
+clockGarden()
 installCopies()
 group()
 # Lettering converted to meshes so the model is portable, without embedding a font.
@@ -204,6 +215,16 @@ for screen in bpy.data.screens:
             sp.region_3d.view_rotation=(Vector((0,70,-23))).to_track_quat('-Z','Y')
 bpy.context.view_layer.update()
 source('overhead.py')
-bpy.ops.wm.save_as_mainfile(filepath=str(base/'Xuhui.blend'),compress=True)
-(out/'world.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+# Preview iterations should not replace a known-good artist file. Full builds
+# use a new file and only switch it in once both Blender and glTF have saved.
+game_mesh_path=out/'campus.glb'
+preview=os.environ.get('XUHUI_WEB_ONLY')=='1'
+gc.collect()
+if not preview:
+    pending=base/'Xuhui.pending.blend'
+    result=bpy.ops.wm.save_as_mainfile(filepath=str(pending),compress=True)
+    if 'FINISHED' not in result:raise RuntimeError('Blender save failed')
 source('export_glb.py')
+(out/'world.json.part').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
+(out/'world.json.part').replace(out/'world.json')
+if not preview:pending.replace(base/'Xuhui.blend')

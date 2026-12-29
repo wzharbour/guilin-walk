@@ -24,6 +24,8 @@ const sounds=foley();
 state.sound=store.get('sound',true);
 state.sensitivity=clamp(+store.get('sensitivity',1)||1,.35,2.25);
 state.smooth=store.get('smooth',true);
+state.eyeFov=clamp(+store.get('eyeFov',69)||69,54,84);
+state.steady=store.get('steady',true);
 const setText=(el,s)=>{if(el.textContent!==s)el.textContent=s};
 state.saveAudio=()=>store.set('sound',state.sound);
 const coarse=()=>matchMedia('(pointer:coarse)').matches;
@@ -33,7 +35,7 @@ const detailFor=id=>sites?.[id]?.description||visits[id]?.task||({
 })[id]||'街景观景点 · 可按 P 拍照';
 const view=$('view'),hint=$('hint'),tag=$('target'),modal=$('overlay'),body=$('body');
 let route=[],routeId='',entryId='',routeOrigin,movieMode=false,filmEntry=false,streetMode=false;
-const streetRoute=['gateBridge','canal','guilinStreet','financeFront','newGate','postgate','turnstile','finance','international','whiteHouse','campusScreen','lawnWalk','redWalk','meet','statue','motto','rostrum','westCorner','fieldClock','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','xuesiGate','dormLane','camphorCourt','xiangPorch'];
+const streetRoute=['gateBridge','canal','guilinStreet','streetBus','financeFront','newGate','postgate','turnstile','safetyCourt','finance','schoolDeck','bannerWalk','international','whiteHouse','campusScreen','lawnWalk','redWalk','meet','statue','motto','adminTower','westOffice','westFork','rostrum','westCorner','fieldClock','planeClock','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','xuesiGate','dormLane','camphorCourt','xiangPorch','sarah','serviceLane','plumDining','dormBalcony','yellowBox','chefWall','netLane'];
 const movieRoute=['eastArrival','eastPath','auditorium','musicCourt','redPorch','bridgeLight','shoreTree','thirdGlass','newGate','xuesi','runningLane','archiveDoor'];
 const chosenRoute=()=>streetMode?streetRoute:movieMode?movieRoute:route;
 const currentWalk=()=>streetMode?'street':movieMode;
@@ -70,7 +72,7 @@ async function init(){
  sites=Object.fromEntries([...data.sites,...data.pois].map(s=>[s.id,s]));
  stamps=new Set(store.get('stamps',[]).filter(id=>Object.hasOwn(sites,id)));
  target=nextTarget();selected=target||'first';
- const order=['meet','statue','motto','shade','eastWing','bulletin','enamel','life','lifePlate','xuesi','westClass','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','camphorCourt','xiangPorch','xuesiGate','dormLane','bowenGate'];
+ const order=['meet','statue','motto','shade','eastWing','bulletin','enamel','life','lifePlate','xuesi','westClass','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','planeClock','camphorCourt','xiangPorch','sarah','serviceLane','plumDining','dormBalcony','yellowBox','chefWall','netLane','xuesiGate','dormLane','bowenGate','westFork','westOffice','adminTower','streetBus','safetyCourt','schoolDeck','bannerWalk'];
  route=order.filter(id=>sites[id]?.photo);
  route.push(...data.pois.filter(s=>s.photo&&!route.includes(s.id)).map(s=>s.id));
  // A shared view is a local fragment. Resolve it in the public, LAN and
@@ -121,7 +123,7 @@ function nextTarget(){return ['first','archives','canteen','track','theatre','we
 function refreshHud(){
  $('jumpTouch').textContent=state.ride?'刹车':'跳';
  $('flyLabel').textContent=p.landing?'取消降落':p.flying?'降落':'飞行';
- $('altitude').lastElementChild.textContent=p.landing?'F 取消降落　移动或上升可复飞':'Q 降低　E 升高　Shift 加速　F 降落';
+ $('altitude').lastElementChild.textContent=p.landing?'F 取消降落　移动或上升可复飞':'Q 降低 · 悬停长按落地　E 升高　F 降落';
  $('altitude').classList.toggle('landing',!!p.landing);
  $('altitude').hidden=!p.flying;
  $('touch').hidden=!state.active||state.mode==='piano'||state.clean;
@@ -249,6 +251,22 @@ function shareCampus(id=''){
 // include the gate or inscription. Walking and dragging still use normal inputs.
 const streetFov={newGate:43};
 const portraitViews={
+ schoolDeck:[-56.71,-87.763,-54.456,5.172,-103.57,77],
+ safetyCourt:[-39.573,-88.535,-37.9,2.216,-98.91,86],
+ bannerWalk:[-43.881,-88.459,-65.736,3.328,-92.887,78],
+ planeClock:[-297.29,-72.879,-298.433,3.851,-56.81,64],
+ sarah:[-447.73,25.25,-459.45,2.444,17.849,76],
+ serviceLane:[-453.52,10.06,-455.86,6.848,-15.436,78],
+ plumDining:[-451.782,-11.71,-464.46,3.648,-12.792,82],
+ dormBalcony:[-456.935,-11.238,-461.74,16.722,-46.63,81],
+ yellowBox:[-451.211,-22.91,-462.832,5.151,-36.328,81],
+ chefWall:[-451.288,-42.688,-447.157,2.56,-39.265,76],
+ netLane:[-444.968,-42.454,-445.26,3.324,-49.291,88],
+ islandCat:[202.553,5.292,203.126,.867,3.641,47],
+ lakeFlowers:[211.848,5.149,222.5,2.42,13.1,67],
+ streetBus:[12.415,-24.91,9.77,1.834,-12.8,76],
+ adminTower:[-54.06,11.28,-51.58,18.704,40.9,76],
+ westOffice:[-133.853,7.1,-129.53,4.419,18.3,72],
  canal:[26.465,-77.751,22.861,2.658,-45.664,72],
  gateBridge:[26.47,-78.859,-19.21,4.57,-85.16,77],
  newGate:[15.446,-82.427,-19,4.665,-85.121,93],
@@ -343,7 +361,7 @@ function room(){
        }
      };
      places('校门与校园生活',gathering.filter(id=>!games.includes(id)&&id!=='class216'));
-     places('从桥头到香樟苑',streetRoute.filter(k=>!route.includes(k)));
+     places('桥头、操场与西部生活区',streetRoute.filter(k=>!route.includes(k)));
      places('桂林路商铺',data.shopfronts.map(shop=>shop.spot));
      places('课余活动与自习',gathering.filter(id=>games.includes(id)||id==='class216'));
      places('实景取景点',route);
@@ -412,7 +430,7 @@ function filmWalk(){
  const r=node('div','btns');button(r,'校园活动',activityMenu);button(r,'退出',()=>close());
 }
 function streetWalk(){
- panel('street','GUILIN ROAD    /    徐汇街景','从桥头到西操场','在桂林路桥回望校门，穿过蓝棚门禁，沿学思西路走向红楼和看台。用左右按钮换站，按 X 或走出取景点恢复自由漫游。');
+ panel('street','GUILIN ROAD    /    徐汇街景','从桂林路桥到桃李居','过桥进校，绕过商学院和西操场，再去桃李居、宿舍和绿棚小巷。用左右按钮换站，按 X 或走出取景点恢复自由漫游。');
  const top=node('div','btns');
  button(top,'从桥头出发',()=>travel(streetRoute[0],'street'),true);
  button(top,'直达雕塑草坪',()=>travel('redWalk','street'));
@@ -429,7 +447,7 @@ function activityMenu(){
  panel('activities','XUHUI    /    课余时光','校园活动');
  const fav=node('div','favTrips');
  const road=button(fav,'桂林路街景',streetWalk);
- road.id='streetTour';node('small','',road,'桥头 · 一教 · 西操场 · 香樟苑　'+streetRoute.length+' 站');
+ road.id='streetTour';node('small','',road,'商学院 · 一教 · 西操场 · 桃李居　'+streetRoute.length+' 站');
  const daily=button(fav,'校园生活',life.menu,true);
  node('small','',daily,'骑车 · 逛街 · 食堂点餐 · 取外卖');
  const visit=button(fav,'光影打卡',filmWalk);
@@ -462,8 +480,18 @@ function menu(){
    toggle.textContent=state.smooth?'平滑转向':'直接转向';toggle.setAttribute('aria-pressed',String(state.smooth))
  });
  toggle.setAttribute('aria-pressed',String(state.smooth));toggle.title='切换镜头平滑与原始鼠标增量';
+ const eye=node('div','lookPrefs');
+ const angle=node('label','',eye,'第一视角视野');
+ const fov=node('input','',angle);fov.type='range';fov.min=54;fov.max=84;fov.step=1;fov.value=state.eyeFov;fov.id='eyeFov';
+ const value=node('output','',angle,fov.value+'°');
+ fov.oninput=()=>{value.value=fov.value+'°';state.eyeFov=+fov.value;store.set('eyeFov',state.eyeFov)};
+ const steady=button(eye,state.steady?'稳定视角':'步行起伏',()=>{
+   state.steady=!state.steady;store.set('steady',state.steady);steady.textContent=state.steady?'稳定视角':'步行起伏';steady.setAttribute('aria-pressed',String(state.steady))
+ });
+ steady.setAttribute('aria-pressed',String(state.steady));steady.title='切换第一人称行走时的轻微起伏';
  const items=node('div','');items.id='controls';
- for(const [key,val] of [['WASD','移动'],['Shift','跑步'],['空格','跳跃'],['E','互动 / 开关门'],['V','切换视角'],['F','飞行 / 降落'],['Q E','降低 / 升高'],['B','全校航拍 / 返回'],['K','校园生活与活动'],['J','入座 / 起身'],['滚轮','第三人称远近'],['M','地图与传送'],['L','实景路线 / 下一站'],['[ ]','上 / 下一站'],['X','退出实景路线'],['G','挥手'],['T','晴日 / 日暮'],['P','保存照片'],['U','隐藏界面'],['H','开关菜单']]){
+ for(const [key,val] of [['WASD','移动'],['Shift','跑步'],['空格','跳跃'],['E','互动 / 开关门'],['V','切换视角'],['F','飞行 / 降落'],['Q E','降低 / 升高'],['Enter','同场聊天'],['B','全校航拍 / 返回'],['K','校园生活与活动'],['J','入座 / 起身'],['滚轮','第三人称远近'],['M','地图与传送'],['L','实景路线 / 下一站'],['[ ]','上 / 下一站'],['X','退出实景路线'],['G','挥手'],['T','晴日 / 日暮'],['P','保存照片'],['U','隐藏界面'],['H','开关菜单']]){
+   if(key==='Enter'&&!net.online&&!net.lan)continue;
    const item=node('span','',items);node('b','',item,key);item.append(val)
  }
  const r=node('div','btns');
@@ -724,7 +752,7 @@ function identify(){
  if(p.flying){
    hint.hidden=true;
    const a=state.landing;
-   const phase=a?(a.time<a.start?'移向落点':p.y<a.goal.y+2.6?'缓降':'降落中'):p.rising?'起飞':'飞行';
+   const phase=a?(a.time<a.start?'移向落点':p.y<a.goal.y+2.6?'准备着陆':'降落中'):p.rising?'起飞':'飞行';
    setText($('altitude').firstElementChild,phase+'　'+(a?Math.max(0,p.y-a.goal.y).toFixed(1):Math.round(p.y))+' m');
    if(a)$('altitude').style.setProperty('--descend',(a.progress*100).toFixed(1)+'%');
    return
@@ -804,7 +832,7 @@ function freeFly(){
  if(race){toast('按 E 结束环跑后可起飞');return}
  const ok=control.fly();
  if(!ok){toast(p.flying?'这里不方便降落，往开阔处飞一点。':'走到室外空地就能起飞。');return}
- if(p.landing&&state.landing.goal.radius>2.5)toast('附近有遮挡，移向 '+Math.round(state.landing.goal.radius)+' 米外的空地',1650);
+ if(p.landing&&!state.landing.goal.forward&&state.landing.goal.radius>2.5)toast('附近有遮挡，移向 '+Math.round(state.landing.goal.radius)+' 米外的空地',1650);
  stopInput();refreshHud();net.transmitPosition()
 }
 function fly(){
@@ -889,6 +917,7 @@ function setup(){
    if(state.mode==='piano'){
       e.preventDefault();if(!e.repeat)playground.piano.key(k,true);return
    }
+   if(e.repeat&&!held.has(k))return;
    control.keys.add(k);
    if(e.repeat||held.has(k))return;
    held.add(k);
@@ -946,6 +975,7 @@ function loop(now){
  const dt=clamp((now-last)*.001,.001,.085);last=now;time+=dt;
  const auto=p.landing;
  control.tick(dt);
+ if(!auto&&p.landing){refreshHud();net.transmitPosition()}
  if(auto&&!p.landing){
    refreshHud();net.transmitPosition();
    if(!state.clean)toast(p.flying?'继续飞行':'已平稳落地',980)
@@ -969,7 +999,7 @@ function loop(now){
      $('boost').hidden=state.boost<=0;if(state.boost>0)setText($('boost'),'加速 '+Math.ceil(state.boost)+'s');
    }
  }
- walk(dt,p);net.draw(dt);
+ walk(dt,p,state);net.draw(dt);
  world.draw(time,dt,state.drone||p,state,!state.clean&&mark&&distance(p,mark)<64&&distance(p,mark)>3.5?mark:null);
  requestAnimationFrame(loop);
 }

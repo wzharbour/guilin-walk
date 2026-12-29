@@ -11,6 +11,12 @@ def fleet():
                     car(0,0,1,seed,0)
                     data['colliders'].pop()
                 linkStreet('桂林路 · 行车 '+str(ix),side*(1.784+lane*3.325),.06,-716+j*91+lane*34+side*11,trafficShape,'motor',0 if side>0 else pi)
+        # Separate curb lane. Northbound and southbound lines have
+        # different stop locations, but the same two shared vehicle meshes.
+        for z in ((-628,-317,12,114,386) if side>0 else (-608,-183,139,367,-377)):
+            linkStreet('桂林路 · 低地板公交',side*8.34,.067,z,lambda:bus(0,0,1,0,True),'cityBus',0 if side>0 else pi)
+        for z in ((-491,-119,265) if side>0 else (-496,-53,246)):
+            linkStreet('桂林路 · 校园大巴',side*8.34,.067,z,touringCoach,'coach',0 if side>0 else pi)
     def rentalShape():
         _bicycle(0,0,1,0,_StreetRng(22))
         box('#163531',-.334,1.117,0,.143,.065,.165)

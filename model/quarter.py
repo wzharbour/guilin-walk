@@ -3,7 +3,7 @@ See modelling notes for the difference between footprint, school schematic and d
 facultyZone='18 · 教苑、文科与老琴房'
 lifeZone='19 · 学生公寓及服务设施'
 residences={788:'西一',794:'西四',795:'西五',793:'西六',764:'西八',763:'西九',762:'西十',789:'西十一',790:'西十二',791:'西十三',792:'西十四',641:'东二',651:'东三',650:'东四',649:'东五',643:'东七',642:'东八',648:'东九'}
-buildingNames={715:'球类馆',735:'第二教学大楼',761:'博文楼 · 西七',727:'化学实验楼',765:'羽毛球馆',640:'第三教学大楼',652:'美术学院',653:'教苑楼',719:'商学院',720:'数学楼 · 数理学院',726:'对外汉语学院',738:'体育化学楼',752:'徐汇图书馆',754:'老图书馆',757:'学思苑',779:'西二、西三学生公寓',701:'文科实验楼',644:'东部礼堂 · 音乐学院',646:'琴房 · 小红楼',755:'美术学院设计楼',756:'校医院',659:'第四教学大楼',692:'南大楼',697:'北大楼',706:'综合办公楼',681:'原东一学生宿舍',700:'文科实验楼北翼',**{k:s+'学生公寓' for k,s in residences.items()}}
+buildingNames={713:'西部事务办公室',715:'球类馆',735:'第二教学大楼',761:'博文楼 · 西七',727:'化学实验楼',765:'羽毛球馆',640:'第三教学大楼',652:'美术学院',653:'教苑楼',719:'商学院',720:'数学楼 · 数理学院',726:'对外汉语学院',738:'体育化学楼',752:'徐汇图书馆',754:'老图书馆',757:'学思苑',779:'西二、西三学生公寓',701:'文科实验楼',644:'东部礼堂 · 音乐学院',646:'琴房 · 小红楼',755:'美术学院设计楼',756:'校医院',659:'第四教学大楼',692:'南大楼',697:'北大楼',706:'综合办公楼',681:'原东一学生宿舍',700:'文科实验楼北翼',**{k:s+'学生公寓' for k,s in residences.items()}}
 paint={735:'#b55d45',738:'#aa5844',752:'#b39576',754:'#c18666',757:'#b47b5e',755:'#b36148',659:'#cbbfa7',692:'#a95743',697:'#9f503c',681:'#bd7359',706:'#c5ad97',726:'#b05b41',700:'#a46247'}
 def simpleRoof(f,w,d,y,rise=2.35,c='#515858',eaves=.71):
     a=w/2+eaves;b=d/2+eaves;lo=y+.15;top=lo+rise;l=max(.2,a-.83*b)
@@ -30,7 +30,7 @@ def entryGlazing(q,span=5.2,h=3.14,offset=.14):
         q.b('#7b8c8a',u,h*.866,offset+.126,span/4-.116,h*.163,.017)
         q.b('#9c8c75',u,h*.801,offset+.14,span/4,.079,.038)
     for s in [-1,1]:q.b('#dab180',s*.13,1.342,offset+.237,.043,.833,.051)
-def floorBlock(q,w,d,n,rise,wall,sign='',face=0,period=False,sides=True,flatTop=False,spacing=3.85,edge='#e4d8be',big=False):
+def floorBlock(q,w,d,n,rise,wall,sign='',face=0,period=False,sides=True,flatTop=False,spacing=3.85,edge='#e4d8be',big=False,customCap=False):
     h=rise*n
     solidWalls(q,w,d,h,wall)
     for idx,(f,L) in enumerate(fourFronts(q,w,d)):
@@ -47,13 +47,18 @@ def floorBlock(q,w,d,n,rise,wall,sign='',face=0,period=False,sides=True,flatTop=
                 else:slimPane(f,u,y,wid,rise*(.66 if big else .535),7*i+j,.063,edge)
         if idx==face and sign:
             entryGlazing(f)
-            cover(f,sign,'#5c4237' if period else '#1c5358',8.64,3.19,2.385)
+            if sign!='商学院  A 座':cover(f,sign,'#5c4237' if period else '#1c5358',8.64,3.19,2.385)
         if idx==face:
             for side in [-1,1]:
                 p=side*(L/2-.38)
                 f.b(edge,p,h/2,.111,.132,h,.223)
                 for j in range(n):f.b('#8b7665',p,1.16+rise*j,.123,.199,.093,.284)
-    if flatTop:q.b(edge,0,h+.13,0,w+.63,.242,d+.58);q.b('#97918a',0,h+.26,0,w-.239,.165,d-.233)
+    if flatTop:
+        q.b(edge,0,h+.13,0,w+.63,.242,d+.58)
+        q.b('#97918a',0,h+.26,0,w-.239,.165,d-.233)
+        # The education wings and humanities tower have their own higher caps.
+        if not customCap:
+            teachRoof(q,w,d,h+.343,edge)
     else:simpleRoof(q,w,d,h,min(3,d*.176))
 def buildingPorch(f,key,n,name):
     # A repeated sign module with a number medallion, mail slot and canopy.
@@ -84,20 +89,14 @@ def buildingPorch(f,key,n,name):
 def business(r):
     group('商学院 · A 座与 B 座',facultyZone,'wall')
     q=Front(-54.69,-115.41,.012)
-    floorBlock(q,37.05,18.13,4,3.84,'#ad5843','商学院  A 座',period=True)
+    floorBlock(q,37.05,18.13,4,3.84,'#ad5843','商学院  A 座',period=True,flatTop=True)
     t=Front(-80.38,-110.08,.012)
-    floorBlock(t,16.01,18.6,4,3.84,'#b85f46','商学院  B 座',period=True)
+    floorBlock(t,16.01,18.6,2,4.681,'#b85f46','商学院  B 座',period=True,flatTop=True,big=True)
     q=frame(q,0,9.065)
     for i in [-1,1]:
-        q.b('#e2d4b6',i*5.694,7.721,.223,.411,15.42,.412)
-        for j in range(3):q.b('#bc9864',i*8.98,4.16+3.84*j,.18,4.21,.76,.128)
         for k in range(2):rainPipe(*pos2(q,i*(13.84+3.95*k),.323),15.53)
-    for k in range(5):q.b('#d6c5a7',(k-2)*2.5,3.89,1.19,.119,.156,2.58)
     gateAcademy(q)
-    q.txt('商 学 院',0,7.776,.55,7.28,.648,'#703626',depth=.102,script=True)
-    q.txt('SCHOOL  OF  FINANCE  AND  BUSINESS',0,7.239,.565,6.69,.162,'#f9e5c9')
-    for i in (-1,1):
-        u,v=pos2(q,11*i,3.294);border(u,v,9.32,1.04,.69,30+i)
+    financeDoor(q)
 def mathHall(r):
     group('数理学院 · 数学楼',facultyZone,'wall')
     f=Front(-61.18,-162.36,.012)
@@ -119,7 +118,8 @@ def humanities(r):
     group('文科实验楼 · 十一层立面',facultyZone,'wall')
     q=Front(54.14,-163.63,-.143)
     # 44.95 m overall per the university completion notice.
-    floorBlock(q,35.15,28.32,11,4,'#b37862','文科实验楼',flatTop=True,spacing=3.36,edge='#d3c09c',big=True)
+    floorBlock(q,35.15,28.32,11,4,'#b37862','文科实验楼',flatTop=True,spacing=3.36,edge='#d3c09c',big=True,customCap=True)
+    teachRoof(q,35.12,28.31,44.951,'#d6c3a8',False)
     for u in (-17.25,-11.97,-6.79,6.79,11.97,17.25):
         q.b('#b89573',u,22.44,14.56,.647,44.86,.91)
     for s in [-1,1]:
@@ -313,9 +313,13 @@ def education(r):
     reserve(60,90,161,118)
     group('教苑楼 · 教育学院 A 至 D 座',facultyZone,'wall')
     qs=[(88.5,55.49,39.8,12.06,6,'A'),(133.18,62.673,46.33,20.875,7,'B'),(88.646,75.45,55.344,16.147,6,'C'),(135.926,86.696,32.167,22.287,6,'D')]
+    # The courtyard remains open. Project the four actual caps to the map
+    # rather than using a single outline that crosses the yard.
+    data['footprints'].pop()
     for x,z,w,d,n,letter in qs:
         f=Front(x,z,-.1536)
-        floorBlock(f,w,d,n,3.902,'#d6c29f','教育学院  '+letter+' 座' if letter in 'ACD' else '',face=2 if letter=='A' else 0,flatTop=True,edge='#ebdfcc')
+        data['footprints'].append([pos2(f,u*w/2,v*d/2) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+        floorBlock(f,w,d,n,3.902,'#d6c29f','教育学院  '+letter+' 座' if letter in 'ACD' else '',face=2 if letter=='A' else 0,flatTop=True,edge='#ebdfcc',customCap=True)
         for s in (-1,1):
             u=s*(w/2-1.78)
             f.b('#ab6351',u,n*1.954,d/2+.173,3.731,n*3.912,.921)
@@ -325,6 +329,7 @@ def education(r):
         f.b('#b6a182',0,n*3.902+.525,0,w+.72,.19,d+.813)
         f.b('#c7bca8',0,n*3.902+.838,0,w-.483,.491,d-.244)
         for k in range(round(w/4)):f.b('#ece1cd',-w/2+1.8+k*4,n*3.902+1.07,0,.18,.335,d+.263)
+        teachRoof(f,w,d,n*3.902+1.155,'#d8cfba',letter!='A')
         q=frame(f,0,d/2)
         q.b('#4b594c',w/2-2.15,n*3.902-2.148,.777,1.071,1.094,.1)
         q.txt(letter,w/2-2.15,n*3.902-2.14,.854,.661,.73,'#f6e0af',depth=.042)
@@ -492,6 +497,7 @@ def quarterDetails():
         name=region+number
         alias=region+str(num)
         desc='在公寓门前集合。拓展区楼号顺序为示意' if num>14 else '沿小路走到门廊。宿舍只开放楼外公共空间'
+        if prefix=='resW' and num==8:desc='在白色围栏前集合，从黄格路口望向阳台。宿舍只开放楼外公共空间'
         guide(prefix+str(num),name+'学生公寓',x,z,tx,tz,pitch,desc,'宿舍')
         data['pois'][-1]['search']=f'{alias}学生公寓 {alias}公寓 {name}公寓 {name}宿舍 {alias}宿舍 {name}楼 {alias}楼 {region}区{num}号楼 {region}部{num}号楼'
     group('联合国教科文组织教师教育中心',facultyZone,'wall')

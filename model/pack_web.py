@@ -16,8 +16,8 @@ dist.mkdir(exist_ok=True,parents=True)
 
 本项目是独立制作的徐汇校园探索游戏。校园造型、店铺和菜品有艺术加工，与学校和实际商家没有运营关系。
 
-- game.js 负责游戏主循环，room.js 管理同伴，public-campus.js 与在线服务通信。
-- game.js 内的桂林路街景串起 20 站。walk.js 负责双面钟、屏幕、门禁和行人倒计时。
+- game.js 负责游戏主循环，room.js 管理同伴，chat.js 显示同场消息，public-campus.js 与在线服务通信。
+- game.js 内的桂林路街景串起 44 站。walk.js 负责双面钟、屏幕、门禁和行人倒计时。
 - xuhui.glb.gz 是 Blender 导出的 GLB。world.json 包含校园布局和碰撞体。
 - 公共版由同源 Worker 和 D1 提供单一公共大厅。无需注册，点击进入后系统分配角色称呼。只展示游戏内状态，进度保留在浏览器。
 - 局域网服务器独立运行，保存在本地交付包中。公共站点不提供安装程序或房主脚本。
@@ -27,7 +27,7 @@ for f in game.rglob('*'):
  if not f.is_file() or f.name in ['index.html','campus.glb']:continue
  path=dist/f.relative_to(game);path.parent.mkdir(exist_ok=True,parents=True);shutil.copyfile(f,path)
 raw=(game/'campus.glb').read_bytes() if (game/'campus.glb').exists() else gzip.decompress((src/'docs/xuhui.glb.gz').read_bytes())
-packed=gzip.compress(raw,5,mtime=0)
+packed=gzip.compress(raw,7,mtime=0)
 (dist/'xuhui.glb.gz').write_bytes(packed)
 if len(packed)>24*1024**2:print('NOTICE: split the model before upload',len(packed))
 assert gzip.decompress(packed)==raw

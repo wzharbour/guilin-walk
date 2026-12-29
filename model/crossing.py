@@ -456,18 +456,8 @@ def gateAcademy(q):
             aircon(*g.pt(-2.537*j,4.147+k*3.84,.126),g.a)
     for x,z,s in [(-31.424,-96.312,1.091),(-38.891,-99.904,1.113),(-66.813,-99.529,.957),(-93.717,-100.363,1.087)]:
         plant4(x,z,'水杉',s)
-    for i,x in enumerate((-46.467,-56.34,-75.84,-85.142)):
+    for i,x in enumerate((-46.467,-60.346,-75.84,-85.142)):
         plant4(x,-90.84-(x+37)*.052,'截干梧桐',.981+.047*(i%2))
-    group('商学院 · 双牌与门前展架',facultyZone,'metal')
-    g=frame(q,4.227,1.621)
-    g.b('#b6ad93',0,1.501,0,.354,2.899,.359)
-    g.b('#635449',0,1.77,.203,.391,2.286,.078)
-    for j,t in enumerate('上海师范大学商学院'):g.txt(t,0,2.718-j*.234,.261,.203,.204,'#f6dda8',depth=.015,script=True)
-    g.block(0,0,.43,.451,2.975)
-    group('商学院 · 斜坡与自行车',facultyZone,'path')
-    strip('#b9b2a4',(-54.711,-106.53),(-54.62,-88.274),5.987,.069)
-    cycleRow(-65.31,-101.189,10,.851,-1.287,.061,187)
-    cycleRow(-43.119,-100.812,9,.927,-1.432,.061,221)
     viewOnWalk('financeFront','商学院 · 沿街红楼',(15.17,1.683,-100.789),(-22.4,5.63,-109.53),'从桂林路口看校门北边的红砖侧楼和水杉。','商学院 街角 六教')
 
 def skylineTower(ring):
@@ -475,10 +465,13 @@ def skylineTower(ring):
     # is estimated from the bridge silhouette, not a measured storey survey.
     group('综合办公楼 · 滨街配楼',facultyZone,'wall')
     q=Front(-29.346,58.93,pi/2+.011)
+    # Split the surveyed proxy into the annex and the tall volume. The
+    # corner between them is an open approach, not a roof over a passage.
+    data['footprints'][-1]=[pos2(q,u*33.585,v*6.593) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]]
     floorBlock(q,67.17,13.186,3,3.84,'#b08c73',flatTop=True)
-    group('行政楼方向 · 高层轮廓与屋顶方亭',facultyZone,'stone')
+    group('行政楼方向 · 高层轮廓与屋顶方亭',facultyZone,'wall')
     f=Front(-51.483,49.36,pi-.054)
-    regBox(f,29.73,16.75,'')
+    regBox(f,29.73,16.75,'西部行政楼')
     solidWalls(f,29.73,16.75,39.349,'#ad8168')
     for idx,(g,L) in enumerate(fourFronts(f,29.73,16.75)):
         n=9 if idx%2==0 else 4
@@ -508,6 +501,9 @@ def skylineTower(ring):
     g.b('#d7cebb',0,47.264,.67,10.11,.181,10.52)
     g.b('#dfd7bf',0,46.761,.654,9.74,.18,10.213)
     f.b('#c4b097',0,39.545,0,30.529,.39,17.729)
+    parapet(f,29.85,16.91,39.711,'#c7b29e')
+    ventBank(f,6.1,39.76,-4.91,3)
+    for j in range(2):f.b('#9c9788',6.1,39.96,-3.86+1.05*j,4.57,.246,.484)
     f.b('#645d52',-5.316,41.296,5.694,21.087,.37,6.294)
     for j in range(13):f.b('#cdc6b2',-14.61+j*1.55,40.331,6.39,.237,1.653,.259)
     g.block(0,2.42,6.512,2.974,44.5)

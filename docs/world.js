@@ -61,6 +61,9 @@ function surface(mode){
     mat.transparent=true;mat.opacity=.245;mat.depthWrite=false;mat.side=T.DoubleSide;
     mat.emissive=C(0x18313f);if(mode==='gallery'){mat.opacity=.189;mat.forceSinglePass=true}
   }
+  if(mode==='meshNet'){
+    mat.transparent=true;mat.opacity=.59;mat.depthWrite=false;mat.forceSinglePass=true;
+  }
   if(mode==='blueRoof'){
     mat.transparent=true;mat.opacity=.691;mat.depthWrite=false;mat.forceSinglePass=true;mat.emissive=C(0x054051)
   }
@@ -71,6 +74,14 @@ function surface(mode){
     ...finishes,
     wall:brickwork,brick:brickwork,dorm:brickwork,canopy:finishes.stone,
     sign:finishes.bronze,scrub:finishes.flora,street:finishes.metal,parked:finishes.metal,
+    meshNet:`
+      vec2 p=vec2(worldPos.x-worldPos.z,worldPos.x+worldPos.z+2.*worldPos.y)*10.;
+      vec2 edge=abs(fract(p)-.5), aa=clamp(.65*fwidth(p),.03,.21);
+      vec2 wire=smoothstep(.32-aa,.32+aa,edge);
+      float net=mix(max(wire.x,wire.y),.53,smoothstep(.19,.85,length(fwidth(p))));
+      diffuseColor.a*=.34+1.16*net;
+      diffuseColor.rgb*=1.05-.21*net;
+    `,
     revetment:`
       if(worldPos.y<.14){
         bool incline=worldPos.y<-.433;
@@ -317,7 +328,8 @@ function blobShadow(scene){
   const cx=canvas.getContext('2d'), g=cx.createRadialGradient(40,40,6,40,40,39);
   g.addColorStop(0,'#21281db0');g.addColorStop(1,'#21281d00');
   cx.fillStyle=g;cx.fillRect(0,0,80,80);
-  const mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false});
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const mat=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
   const shadow=new T.Mesh(new T.PlaneGeometry(1.51,1.14),mat);
   shadow.rotation.x=-Math.PI/2;scene.add(shadow);return shadow;
 }
@@ -368,11 +380,33 @@ export async function makeWorld(view,data,progress){
   lakeImage.value=reflection.texture;
   const focus=new T.Vector3(),oldEye=new T.Vector3(),oldLook=new T.Quaternion();
   let mirrorTime=-10,mirrorY=Infinity,mirrorLight=-1;
+  // A ground-bound landing guide stays behind intervening roofs and trees.
+  const landingGuide=new T.Group();
+  const ringInk=new T.MeshBasicMaterial({color:0xe6fff0,transparent:true,
+    depthWrite:false,opacity:.82,side:T.DoubleSide});
+  for(let i=-1;i<4;i++){
+    const g=i<0?new T.RingGeometry(.544,.587,48):
+      new T.RingGeometry(.704,.796,10,1,i*Math.PI/2-.36,.72);
+    const r=new T.Mesh(g,ringInk);r.rotation.x=-Math.PI/2;landingGuide.add(r)
+  }
+  landingGuide.visible=false;scene.add(landingGuide);
   const traffic=streets(T,scene,data);
+  let catHead=null,catTail=null,attention=0;
   gltf.scene.traverse(m=>{
     if(!m.isMesh)return;
     const mode=m.userData.surface||'main';
-    if(mode==='rental'||mode==='motor'){
+    if(data.tabby&&(mode==='tabbyHead'||mode==='tabbyTail')){
+      const head=mode==='tabbyHead', pivot=data.tabby[head?'head':'tail'];
+      m.geometry.translate(-pivot[0],-pivot[1],-pivot[2]);
+      m.position.fromArray(pivot);
+      if(!m.geometry.attributes.normal)m.geometry.computeVertexNormals();
+      m.receiveShadow=true;m.castShadow=false;
+      m.material=mats.tabby??=surface('tabby');
+      m.visible=false;
+      if(head)catHead=m;else catTail=m;
+      return
+    }
+    if(mode==='rental'||mode==='motor'||mode==='coach'||mode==='cityBus'){
       if(!m.geometry.attributes.normal)m.geometry.computeVertexNormals();
       m.material=mats[mode]??=surface(mode);
       traffic.register(m,mode);return
@@ -386,13 +420,14 @@ export async function makeWorld(view,data,progress){
     else if(mode!=='keys'&&mode!=='water')blocks.push(m);
     if((m.isInstancedMesh||mode==='keys'||mode==='water')&&!m.geometry.attributes.normal)m.geometry.computeVertexNormals();
     m.material=mats[mode]??=surface(mode);
-    m.castShadow=!['shade','road','grass','meadow','plank','paving','path','type','water','inside','glass','gallery','lighting','litter','fan'].includes(mode);
+    m.castShadow=!['meshNet','shade','road','grass','meadow','plank','paving','path','type','water','inside','glass','gallery','lighting','litter','fan'].includes(mode);
     m.receiveShadow=mode!=='type'&&mode!=='water';m.updateMatrix();m.matrixAutoUpdate=false;
   });
   scene.add(gltf.scene);traffic.finish();
   const street=installStreet(scene,data,traffic);
   const updateBlocks=localBlocks(scene,blocks,mats,mirrorSkip,seeing,renderer.extensions.has('WEBGL_multi_draw'));blocks.length=0;
   const lightSlope={value:new T.Vector2(47/48,69/48)};
+  gltf.release?.();
   const updateTrees=park(scene,trees,seeing,patinaMap,lightSlope);
   const lampGeo=new T.SphereGeometry(.28,7,5),lampMat=new T.MeshBasicMaterial({color:0xfff7bb});
   const lamps=new T.InstancedMesh(lampGeo,lampMat,data.lamps.length);
@@ -453,14 +488,13 @@ export async function makeWorld(view,data,progress){
     if(el.dataset.edge!==edge)el.dataset.edge=edge;
   }
   let first=null;
-  const pad=new T.Mesh(new T.RingGeometry(.62,.67,48),new T.MeshBasicMaterial({
-    color:0xb9ffdc,transparent:true,opacity:.7,depthWrite:false,side:T.DoubleSide
-  }));
-  pad.rotation.x=-Math.PI/2;pad.visible=false;pad.name='降落位置';scene.add(pad);
+  landingGuide.name='降落位置';
   return {scene,renderer,camera,actor,doors,traffic,projectPeer,positionHud,keyboard,page:archive.page,
     async prepare(){
-      // Finish compiling even the temporarily hidden classroom, sports and
-      // dining materials while the progress card is still on screen.
+      // The compact preset only needs the current view. Avoid compiling the
+      // full campus and allocating reflection targets on a small handset.
+      if(!high)return;
+      // Compile interior materials while the progress card is still on screen.
       // The linear reflection target uses a second shader variant. Compiling
       // only the display variant would block the first approach to the water.
       const gl=renderer.getContext();
@@ -473,7 +507,7 @@ export async function makeWorld(view,data,progress){
       if(gl.isContextLost())return;
       // Shader linking alone leaves first-use vertex uploads and driver
       // pipelines to the next camera turn. Submit one clipped pass containing
-      // the static batches and one sample of each other material variant.
+      // a single example of each material, including the split static batches.
       const restore=[],seen=new Set(),ranges=new Map();
       const pending=renderer.shadowMap.needsUpdate;
       try{
@@ -483,7 +517,7 @@ export async function makeWorld(view,data,progress){
           const kind=m.isBatchedMesh?'batch':m.isInstancedMesh?'copies':'mesh';
           const key=kind+':'+material.id+':'+(g.attributes.color?.itemSize||0);
           restore.push([m,m.frustumCulled]);
-          if(!m.isBatchedMesh&&seen.has(key)){m.visible=false;return}
+          if(seen.has(key)){m.visible=false;return}
           seen.add(key);
           m.frustumCulled=false;
           if(!m.isBatchedMesh&&!ranges.has(g)){
@@ -528,11 +562,11 @@ export async function makeWorld(view,data,progress){
       const eye=camera.position;
 
       for(const d of doorObjects)d.root.visible=d.root.position.distanceToSquared(eye)<(high?136:95)**2;
+      landingGuide.visible=false;
       const survey=eye.y>70;
       const body=!!(s.active&&s.fp&&!s.drone&&!s.clean&&!s.photoFov&&s.mode!=='piano'&&dt>0);
       if(body&&!first)first=makeFirstPerson(T,scene,camera,p.color);
       if(first)first.show(false,p,dt,s);
-      pad.visible=false;
       const clip=body?.065:survey?2:.09;
       scene.fog.density=survey?Math.min(.00112,.31/eye.y):Math.min(.0035,.129/Math.max(1,eye.y));
       const dim=eye.y>140?815:eye.y>45?274:eye.y>15?134:38;
@@ -589,6 +623,22 @@ export async function makeWorld(view,data,progress){
       seeing.begin(camera,reflective,sunClip);
       traffic.update(dt,eye,s.localPlayer||p,s,s.peers,seeing,high);
       street(t,dt,eye,s.localPlayer||p,s.peers);
+      if(catHead&&catTail){
+        const x=eye.x-catHead.position.x,z=eye.z-catHead.position.z;
+        const d2=x*x+z*z+(eye.y-.91)**2;
+        catHead.visible=catTail.visible=d2<16900;
+        if(d2<1600){
+          const interest=d2<17&&(t%8.4>4.42||s.localPlayer?.speed>1.31);
+          attention+=((interest?1:0)-attention)*(-Math.expm1(-dt*4.28));
+          const turn=Math.max(-.57,Math.min(.83,Math.atan2(x,z)+.817));
+          const lap=.606+.088*Math.sin(t*8.71);
+          catHead.position.y=data.tabby.head[1]-(.06+.007*Math.sin(t*8.71))*(1-attention);
+          catHead.rotation.set(lap-.73*attention+.029*Math.sin(t*3.82),
+            attention*turn+.077*Math.sin(t*1.81),.047*Math.sin(t*1.567),'YXZ');
+          catTail.rotation.set(.277*Math.sin(t*1.697)+.067*Math.sin(t*5.14),
+            .205*Math.sin(t*2.182),.119*Math.sin(t*2.38)+.133*attention,'ZXY')
+        }
+      }
       updateBlocks(camera,s,high);updateTrees(camera,high,!!inStudy);archive.update(t,camera,s,night,high);
       if(reflective){
         mirrorTime=t;mirrorLight=night;oldEye.copy(eye);oldLook.copy(camera.quaternion);
@@ -608,11 +658,12 @@ export async function makeWorld(view,data,progress){
         }
       }
       if(body)first.show(true,p,dt,s);
-      if(s.landing&&!s.drone&&!s.clean&&dt>0){
-        const g=s.landing.goal,delta=Math.max(0,p.y-g.y);
-        pad.position.set(g.x,g.y+.072,g.z);pad.visible=delta>.11;
-        pad.scale.setScalar(1+Math.min(3,.035*delta));
-        pad.material.opacity=Math.min(.84,.78*delta)
+      if(s.landing&&!s.drone&&!s.clean&&!s.panel&&dt>0){
+        const g=s.landing.goal,h=Math.max(0,p.y-g.y);
+        landingGuide.visible=h>.07;
+        landingGuide.position.set(g.x,g.y+.072,g.z);
+        landingGuide.scale.setScalar(1+Math.min(2.75,.14*Math.sqrt(h)));
+        ringInk.opacity=.78*Math.min(1,h*1.46)
       }
       const sunRefresh=renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
       renderer.render(scene,camera);

@@ -4,13 +4,18 @@
 import bpy, struct, json
 import numpy as np
 from pathlib import Path
-def write_scene():
+import tempfile,shutil
+def write_scene(output=None):
+    dst=(Path(output) if output else Path(bpy.data.filepath).parent.parent/'game'/'campus.glb')
+    with tempfile.TemporaryFile(dir=dst.parent) as blob:
+        stream_scene(blob,dst)
+def stream_scene(blob,dst):
     doc={'asset':{'version':'2.0','generator':'Blender '+bpy.app.version_string+' / Xuhui faceted mesh export'},'buffers':[], 'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'accessors':[],'bufferViews':[],'materials':[{'doubleSided':True,'pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':1}}]}
-    blob=bytearray()
+    # Keep the 150+ MB triangle stream on disk, alongside the destination.
     def add(arr,typ,kind,**extra):
-        view=len(doc['bufferViews']); b=arr.tobytes()
-        doc['bufferViews'].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(b),target=34962))
-        blob.extend(b)
+        view=len(doc['bufferViews']); b=memoryview(np.ascontiguousarray(arr)).cast('B')
+        doc['bufferViews'].append(dict(buffer=0,byteOffset=blob.tell(),byteLength=len(b),target=34962))
+        blob.write(b)
         doc['accessors'].append(dict(bufferView=view,componentType=typ,count=len(arr),type=kind,**extra))
         return len(doc['accessors'])-1
     count=0
@@ -57,12 +62,18 @@ def write_scene():
             if 'fixture' in ob:doc['nodes'][node]['extras']['fixture']=ob['fixture']
         doc['scenes'][0]['nodes'].append(node)
         doc['meshes'].append(dict(primitives=[dict(attributes={'POSITION':a,'COLOR_0':b},material=0)]))
-    doc['buffers'].append({'byteLength':len(blob)})
+    size=blob.tell();blob.seek(0)
+    doc['buffers'].append({'byteLength':size})
     meta=json.dumps(doc,ensure_ascii=False,separators=(',',':')).encode()
     meta+=b' '*(-len(meta)%4)
-    dst=Path(bpy.data.filepath).parent.parent/'game'/'campus.glb'
-    with dst.open('wb') as f:
-        f.write(struct.pack('<4sIIII',b'glTF',2,28+len(meta)+len(blob),len(meta),0x4e4f534a))
-        f.write(meta);f.write(struct.pack('<II',len(blob),0x004e4942));f.write(blob)
+    temp=dst.with_suffix('.glb.part')
+    try:
+        with temp.open('wb') as f:
+            f.write(struct.pack('<4sIIII',b'glTF',2,28+len(meta)+size,len(meta),0x4e4f534a))
+            f.write(meta);f.write(struct.pack('<II',size,0x004e4942))
+            shutil.copyfileobj(blob,f,1024*1024)
+        temp.replace(dst)
+    finally:
+        temp.unlink(missing_ok=True)
     print(f'Exported {len(doc["nodes"])} mesh objects, {count} triangles, {dst.stat().st_size/1e6:.1f} MB.')
-write_scene()
+write_scene(globals().get('game_mesh_path'))

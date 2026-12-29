@@ -141,7 +141,11 @@ function receive(client, text) {
     client.state = {id:client.id,seat:client.seat,x,y,z,yaw,speed:Math.max(0,Math.min(speed,70)),
       tray:(!mode||mode==='meal')&&Number.isInteger(msg.tray)&&msg.tray>0&&msg.tray<=9?msg.tray:0,
       bike:mode==='bike'&&Number.isInteger(msg.bike)&&msg.bike>=0&&msg.bike<10?msg.bike:null,name:clean(name,16)||'同学',color:tint,action:clean(action,24),mode,match,
-      flying:!!msg.flying,kick:unit('kick'),swing:unit('swing'),tap:unit('tap'),
+      flying:!mode&&!!msg.flying,
+      ...(!mode&&msg.flying?{wings:msg.wings==null?1:unit('wings'),flare:unit('flare'),
+        bank:Number.isFinite(msg.bank)?Math.max(-.34,Math.min(msg.bank,.34)):0,
+        glideSpeed:Number.isFinite(msg.glideSpeed)?Math.max(0,Math.min(msg.glideSpeed,54)):speed}:{}),
+      kick:unit('kick'),swing:unit('swing'),tap:unit('tap'),
       hand:Number.isFinite(msg.hand)?Math.max(-1,Math.min(msg.hand,1)):0};
   } else if (msg.type==='chat'&&client.state) {
     const now=Date.now();

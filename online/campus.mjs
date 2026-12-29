@@ -26,6 +26,7 @@ function readPose(p){
     action:['jump','wave'].includes(p.action)?p.action:'',flying:!mode&&p.flying===true,
     bike:mode==='bike'&&Number.isInteger(p.bike)&&p.bike>=0&&p.bike<10?p.bike:null,
     tray:(!mode||mode==='meal')&&Number.isInteger(p.tray)&&p.tray>0&&p.tray<=9?p.tray:0,
+    ...(!mode&&p.flying===true?{wings:n01(p.wings??1),flare:n01(p.flare),bank:num(p.bank,-.34,.34),glideSpeed:num(p.glideSpeed??p.speed,0,54)}:{}),
     kick:n01(p.kick),swing:n01(p.swing),tap:n01(p.tap),hand:num(p.hand,-1,1),
     match:sport&&Array.isArray(p.match)&&p.match.length===26&&p.match.every(v=>Number.isFinite(v)&&Math.abs(v)<100001)?p.match:null};
   // Remote events use monotonic sequence numbers per visit. Allow short,

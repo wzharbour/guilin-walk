@@ -1,6 +1,6 @@
 """Residential thresholds. Leave a generous strip down the middle for arrivals."""
 def residenceCourt():
-    fronts=[(name,Front(x,z,a)) for name,x,_,z,_,_,_,a in data['signs'] if name.endswith('学生公寓')]
+    fronts=[(name,Front(x,z,a)) for name,x,_,z,_,_,_,a in data['signs'] if name.endswith('学生公寓') and name!='西八学生公寓']
     group('学舍路 · 公寓门前花池与长椅',lifeZone,'wall')
     # The sign is carried by the canopy. Its vertical projection is the origin.
     for i,(name,f) in enumerate(fronts):

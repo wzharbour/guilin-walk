@@ -70,7 +70,7 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
     for i,(q,L) in enumerate(fourFronts(f,w,d)):
         portal=doors.get(i);u0=portal[0] if portal else None
         if camphor:xiangWindow(q,L,i)
-        for level in range(1,n if not camphor else 1):
+        for level in range(1,n if not camphor and not (key=="taoli" and i==0) else 1):
             N=max(2,round((L-1)/4))
             for k in range(N):
                 u=L*((k+.5)/N-.5)
@@ -99,6 +99,7 @@ def diningHall(key,name,f,w,d,n,col,accent,dishes,doors):
         group(name+' · 入口 '+portal[1],mealZone,'main')
         e=frame(q,u0,0)
         if camphor:xiangEntry(e,portal)
+        elif key=='taoli' and i==0:taoliFront(q,L)
         else:
             for s in (-1,1):
                 e.b('#40534e',s*1.882,1.725,0,.17,3.45,.375)
@@ -179,7 +180,7 @@ def diningWest():
     diningHall('canteen','香樟苑',Front(-420.25,-16.113,.01055),50.31,43.96,4,'#e5e6df','#176057',
                ['鲜肉生煎','葱油拌面','桂花糕'],{0:(5.02,'南门'),3:(3.56,'西门','xiangWest',11.65)})
     eastWingCourt()
-    diningHall('taoli','桃李居',Front(-478.661,-15.92,pi/2+.012),33.79,28.05,2,'#d4ba8f','#9a432b',
+    diningHall('taoli','桃李居',Front(-478.661,-15.92,pi/2+.012),33.79,28.05,2,'#ad563e','#9a432b',
                ['雪菜黄鱼面','上海大排饭','小笼馒头'],{0:(-3.57,'东门','taoli',9.53),3:(0,'南门')})
     diningHall('ziwei','紫薇苑',Front(363.93,2.62,-pi/2-.1316),71.51,39.39,2,'#c58c66','#5f425e',
                ['小馄饨','砂锅米线','红烧肉饭'],{0:(-7.58,'西门','ziwei',8.795),1:(2.43,'南门')})

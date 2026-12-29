@@ -40,6 +40,7 @@ const limits={
 const indoor=new Set(['inside','study','terrazzo','court','sports','polish']);
 const solids=new Set(['wall','main','city','road','paving','grass','brick','path','canopy','dorm','open']);
 const MAX=1e5;
+const dxGym=(x,z)=>Math.abs(x+543.5)<46&&Math.abs(z+104)<22;
 
 // Faces from export_glb.py are independent triangles, so all three vertices
 // use one flat normal. Signed, normalized 16-bit components keep the normal
@@ -110,7 +111,11 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
         const key=(Math.floor((x+a+e)/(3*sz))+160)+512*(Math.floor((z+d+h)/(3*sz))+160)+262144*(layers?Math.floor(((y+c+f)/3-.055)/4.12)+4:tier);
         if(key!==last){
           b=groups.get(key);
-          if(!b){b={id:groups.size,tier,count:0,cursor:0};groups.set(key,b)}
+          if(!b){
+            const side=detail?148:layers?158:210;
+            const region=Math.floor((x+a+e)/(3*side))+128*Math.floor((z+d+h)/(3*side))+(tier===1?32768:0);
+            b={id:groups.size,tier,region,count:0,cursor:0};groups.set(key,b)
+          }
           last=key
         }
         b.count+=3;id[j]=b.id;
@@ -132,21 +137,34 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
     }
     // School walls, ironwork and paths contain many separate spatial cells.
     // Submit their visible ranges together when hardware multi-draw is available.
-    const combined=multiDraw&&buckets.length>=5&&!materials[mode].transparent
-      ?new T.BatchedMesh(buckets.length,buckets.reduce((n,b)=>n+b.count,0),0,materials[mode]):null;
-    if(combined){
-      // Baked chunks have identity transforms. Avoid four extra vertex texture
-      // reads per vertex on WebGL multi-draw, preserving instance visibility.
+    // A campus-wide batch used to push every dorm and sign to the GPU on
+    // the first draw. Partition only the largest datasets into neighbourhoods.
+    // A walk through one quarter will not allocate buffers for all the others.
+    allChunks.length=0;groups.clear();
+    const batch=multiDraw&&buckets.length>=5&&!materials[mode].transparent;
+    const regions=new Map();
+    if(batch){
       const mat=materials[mode],compile=mat.onBeforeCompile;
       mat.onBeforeCompile=function(shader,renderer){
         compile.call(this,shader,renderer);
         shader.vertexShader=shader.vertexShader.replace('#include <batching_vertex>', 'mat4 batchingMatrix=mat4(1.0);');
       };
-      combined.name=mode+' · 分区';combined.sortObjects=false;
-      combined.frustumCulled=false;combined.perObjectFrustumCulled=false;
-      batches.push(combined)
+      const split=buckets.reduce((v,b)=>v+b.count,0)>238000;
+      for(const b of buckets){
+        const key=split?b.region:0;
+        let region=regions.get(key);
+        if(!region)regions.set(key,region={n:0,vertices:0,mesh:null});
+        region.n++;region.vertices+=b.count;b.batch=region
+      }
     }
     for(const b of buckets){
+      let combined=b.batch?.mesh;
+      if(b.batch&&!combined){
+        combined=new T.BatchedMesh(b.batch.n,b.batch.vertices,0,materials[mode]);
+        combined.name=mode+' · 分区';combined.sortObjects=false;
+        combined.frustumCulled=false;combined.perObjectFrustumCulled=false;
+        batches.push(combined);b.batch.mesh=combined
+      }
       const part=new T.BufferGeometry();
       part.setAttribute('position',new T.BufferAttribute(b.positions,3));
       part.setAttribute('color',new T.BufferAttribute(b.colors,4,true));
@@ -154,7 +172,7 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
       part.computeBoundingBox();part.computeBoundingSphere();
       const draw=combined||new T.Mesh(part,materials[mode]);
       const id=combined?combined.addInstance(combined.addGeometry(part)):-1;
-      if(!combined||b.id===0){
+      if(!combined||id===0){
         if(!combined)draw.name=mode+' · cell '+b.id;
         draw.userData.surface=mode;
         draw.castShadow=all[0].castShadow;draw.receiveShadow=all[0].receiveShadow;
@@ -169,7 +187,7 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
       const outer=mode==='wall'||mode==='main'||mode==='brick'||mode==='dorm'||mode==='open'||mode==='canopy';
       cells.push({m:draw,id,last:true,min,max,box:part.boundingBox,radius,mode,outer,layers})
     }
-    if(combined)freeAfterUpload(combined.geometry);
+    for(const r of regions.values())freeAfterUpload(r.mesh.geometry);
     for(const obj of all){obj.removeFromParent();obj.geometry.dispose()}
     all.length=0;
   }
@@ -186,8 +204,10 @@ export function localBlocks(scene,source,materials,skip,seeing,multiDraw){
         if(outer)limit=range;
         if(mode==='city'&&y<24)limit=538;
       }else if(layers){
-        if(y>47||Math.max(y-max.y,min.y-y)>(inRoom?4.3:7.6)){hideOrShow(cell,false);continue}
-        limit=inRoom?radius:Math.min(18,radius);
+        // The playing floor is over nine metres below the trusses.
+        const hall=mode==='sports'&&(inRoom&&state.inside.id==='gym'||y<13&&dxGym(x,z));
+        if(!hall&&(y>47||Math.max(y-max.y,min.y-y)>(inRoom?4.3:7.6))){hideOrShow(cell,false);continue}
+        limit=hall?86:inRoom?radius:Math.min(18,radius);
       }else{
         limit*=stop;
         if(inRoom&&mode!=='type')limit*=.74;

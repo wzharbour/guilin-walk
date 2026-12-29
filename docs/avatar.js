@@ -343,6 +343,53 @@ export function makeAvatar(THREE, color=0x176362) {
       line(0xfff3df,[-b*11.4,-47.9-14.62*a,0],[b*11.4,-47.9-14.62*a,0],.134,.134,4);
     }
   });
+  // The pool is shared by runners, passengers and pedestrians. Keep the
+  // accessories on their own joints and reuse their geometry across actors.
+  const luggageGrip=new THREE.Vector3(),right=limbs[1];
+  let luggage,phone,visor,watch;
+  function prop(parent,key,x,y,z,design){
+    const mesh=part(parent,key,x,y,z,design);mesh.castShadow=false;return mesh
+  }
+  function outfit(pose){
+    const jog=pose.kind==='runner',travel=pose.prop==='case',read=pose.prop==='phone';
+    if(jog&&!visor)visor=prop(head,'Running cap '+coat,0,0,0,({shape,oval,panel})=>{
+      shape(coat,[[22.2,18.7,18.8],[26.5,18.84,19.5],[33,16,17],[37,11,12],[38.8,3,4]],.87,20);
+      shape(cream,[[22.9,18.97,19.13],[23.86,19.02,19.24]],.85,20);
+      oval(dark,0,22.5,-16.9,15.9,1.48,10.34);
+      oval(coat,0,23,-17.1,15.89,1.44,10.23);
+      oval(knit,0,38.8,0,2.3,1.4,2.3);
+      panel(cream,0,27.4,-19.16,5.1,4.3,1.1,.38,.11)
+    });
+    if(visor)visor.visible=jog;
+    if((jog||pose.gesture==='watch')&&!watch)watch=prop(limbs[0].elbow,'Watch',0,-22.65,0,({trim,panel})=>{
+      trim(dark,-1.52,1.5,6.15,6.14);
+      panel(0x596071,-5.9,0,0,1.55,4.47,4.64,.72);
+      panel(0x88e4df,-6.66,0,0,.3,2.85,3.24)
+    });
+    if(watch)watch.visible=jog||pose.gesture==='watch';
+    if(read&&!phone)phone=prop(right.elbow,'Phone',-3.55,-31,-2.7,({panel,oval})=>{
+      panel(0x202437,0,0,0,8.1,15.8,1.48,.63);
+      panel(0x88ced8,0,0,-.79,7.3,14.32,.28,.1);
+      for(let j=0;j<3;j++)panel(cream,0,-4.5+3.4*j,-.96,5.62,1.72,.14);
+      oval(dark,2.38,-5.4,.82,1.05,1.05,.35)
+    });
+    if(phone)phone.visible=read;
+    if(travel&&!luggage)luggage=prop(root,'Cabin suitcase',0,0,0,({panel,oval,line})=>{
+      const shell=0xaabfcd,trim=0x597089;
+      panel(shell,0,28.8,8.4,34.6,50.2,21.2,3.7,0,.32,16);
+      panel(trim,0,28.8,8.4,35.3,51.1,2.14,1);
+      for(let j=-2;j<=2;j++)panel(0x839fb7,j*6.1,28.8,18.95,2.44,40,1.19,.48);
+      for(const s of sides){
+        line(0x95a8ad,[s*7.2,53,0],[s*7.2,79,0],.99);
+        for(const z of [0,16])oval(dark,s*13.6,0,z,2.63,3.52,3.52,0,8);
+        panel(trim,s*13.6,4.05,8.2,5.65,4.18,20.16,.78)
+      }
+      line(dark,[-8.7,79,0],[8.7,79,0],1.68);
+      panel(gold,-9,42,19.88,8.6,5.4,.68,.3,.18);
+      panel(0x136456,8,17,19.97,7.6,6.38,.61,.27,-.21)
+    });
+    if(luggage)luggage.visible=travel
+  }
   const strokeFrame=new THREE.Euler(),strokeQ=new THREE.Quaternion();
   const meals=new Map();
   let tray=null,crank=0;
@@ -369,7 +416,11 @@ export function makeAvatar(THREE, color=0x176362) {
     const beat=TAU*(phase-stance*.5);
     const bob=Math.cos(2*beat);
     const breathe=Math.sin(time*2.63);
-    const hipY=.833-.046*Math.sin(Math.PI*(pose.settle||0)/.31)+walk*mix(-.023+.014*bob,-.047-.042*bob,run);
+    // Brake with the shoulders, extend both feet before contact and
+    // compress the knees against planted ankles on the first ground frames.
+    const flare=pose.flare||0,bank=pose.bank||0;
+    const compression=Math.sin(Math.PI*(pose.settle||0)/.31);
+    const hipY=.833-.092*compression+walk*mix(-.023+.014*bob,-.047-.042*bob,run);
     hips.position.y=hipY;
     hips.position.x=.016*Math.cos(beat)*walk;
     torso.position.y=.0035*breathe;
@@ -389,7 +440,8 @@ export function makeAvatar(THREE, color=0x176362) {
     const power=Math.sin(Math.PI*kick),stroke=pose.swing?clamp(1-pose.swing/.54):0;
     const hit=Math.sin(Math.PI*stroke);
     racket.visible=bad;
-    pack.visible=straps.visible=!sit&&!bad&&pose.mode!=='ball';
+    outfit(pose);
+    pack.visible=straps.visible=!sit&&!bad&&pose.mode!=='ball'&&pose.kind!=='runner'&&pose.prop!=='case';
     if(ride){
       crank=pose.crank??(crank+dt*speed*1.09)%TAU;
       hips.position.set(0,.989,.007);
@@ -400,9 +452,11 @@ export function makeAvatar(THREE, color=0x176362) {
       torso.rotation.set(-.102-.018*breathe,.08*(pose.hand||0),0);
       head.rotation.set(-.2+.026*breathe,-.16*(pose.hand||0),.026*breathe);
     }else if(fly){
-      hips.position.y=mix(hipY,.91+.059*breathe,flight);
-      torso.rotation.x=mix(torso.rotation.x,-.111-.48*go,flight);
-      head.rotation.x=mix(head.rotation.x,.163+.254*go,flight);
+      hips.position.y=mix(hipY,.91+.042*breathe-.048*flare,flight);
+      torso.rotation.x=mix(torso.rotation.x,mix(-.095-.54*go,.106,flare),flight);
+      torso.rotation.z-=bank*flight;
+      head.rotation.x=mix(head.rotation.x,mix(.143+.33*go,-.22,flare),flight);
+      head.rotation.z+=.55*bank*flight;
     }else if(bad){
       torso.rotation.x=-.112+.176*hit;
       torso.rotation.y+=.222-.52*hit;
@@ -415,6 +469,10 @@ export function makeAvatar(THREE, color=0x176362) {
       torso.rotation.z=.156*power;
       torso.rotation.y=.2*power;
     }
+    const expression=pose.gesture||'',strength=pose.emphasis||0;
+    torso.rotation.x-=.166*compression;
+    head.rotation.x+=.106*compression+(pose.nod||0);
+    head.rotation.y+=pose.glance||0;
     for(const {s,arm,elbow,thigh,shin,foot} of limbs) {
       const t=(phase+(s<0 ? .5 : 0))%1;
       // Leg IK aims the ankle at a sliding contact point, then lifts it on recovery.
@@ -454,9 +512,13 @@ export function makeAvatar(THREE, color=0x176362) {
         arm.rotation.z=.025*s+reach;arm.rotation.x=(pose.mode==='desk'?.521:.273)+.051*tap;
         elbow.rotation.x=(pose.mode==='desk'?1.37:1.246)-.126*tap;elbow.rotation.z=-.05*s+reach*.42;
       }else if(fly){
-        arm.rotation.x=mix(arm.rotation.x,.34+.165*go,flight);arm.rotation.z=mix(arm.rotation.z,s*(1.217+.211*go+.07*breathe),flight);
-        elbow.rotation.x=mix(elbow.rotation.x,.21,flight);elbow.rotation.z=mix(elbow.rotation.z,s*(.061+.062*breathe),flight);
-        thigh.rotation.x=mix(upper,-.22-.53*go+s*.118,flight);shin.rotation.x=mix(lower,-.52+s*.169,flight);foot.rotation.x=mix(foot.rotation.x,-.19,flight);
+        arm.rotation.x=mix(arm.rotation.x,.32+.165*go+.37*flare,flight);
+        arm.rotation.z=mix(arm.rotation.z,s*(1.21+.21*go+.05*breathe-.26*flare)+bank*.39,flight);
+        elbow.rotation.x=mix(elbow.rotation.x,.21+.26*flare,flight);
+        elbow.rotation.z=mix(elbow.rotation.z,s*(.061+.062*breathe),flight);
+        thigh.rotation.x=mix(upper,mix(-.22-.53*go+s*.118,.27+s*.135,flare),flight);
+        shin.rotation.x=mix(lower,mix(-.52+s*.169,-.41-.085*s,flare),flight);
+        foot.rotation.x=mix(foot.rotation.x,mix(-.19,.14-.05*s,flare),flight);
       }else if(pose.keeper){
         arm.rotation.z=s*(.774+.85*hit);elbow.rotation.x=.57;
         thigh.rotation.x=.425;shin.rotation.x=-.77;foot.rotation.x=.33;
@@ -475,10 +537,55 @@ export function makeAvatar(THREE, color=0x176362) {
         }
         arm.rotation.z+=s*.664*power;elbow.rotation.x+=.35*power;
       }
+      if(compression){
+        arm.rotation.z+=s*.41*compression;
+        arm.rotation.x+=.28*compression;
+        elbow.rotation.x+=.19*compression;
+      }
+      // A gesture only blends the involved joints. Feet continue following
+      // the walking solver when a passerby talks or checks their watch.
+      if(strength&&expression){
+        const left=s<0;
+        let reach,spread,bend,cross=0;
+        if(expression==='stretch'){
+          reach=.21;spread=2.84+.065*breathe;bend=.28;cross=.23;
+        }else if(expression==='watch'&&left){
+          reach=.81;spread=.17;bend=1.71;cross=-.84;
+        }else if(expression==='point'&&!left){
+          reach=1.54;spread=.32;bend=.15;cross=.13;
+        }else if(expression==='talk'){
+          reach=.44+.15*Math.sin(4.7*time+s);spread=.34;
+          bend=1.16+.27*Math.sin(5.1*time+s);cross=-.26;
+        }else if(expression==='salute'&&!left){
+          reach=1.18;spread=.56;bend=1.98;cross=-.61;
+        }else if(expression==='phone'&&!left){
+          reach=.58;spread=.05;bend=1.83;cross=-.41;
+        }
+        if(reach!==undefined){
+          arm.rotation.x=mix(arm.rotation.x,reach,strength);
+          arm.rotation.z=mix(arm.rotation.z,s*spread,strength);
+          elbow.rotation.x=mix(elbow.rotation.x,bend,strength);
+          elbow.rotation.z=mix(elbow.rotation.z,s*cross,strength)
+        }
+      }
+      if(pose.prop==='case'&&s>0){
+        arm.rotation.x=-.36-.21*go;arm.rotation.z=.235;
+        elbow.rotation.x=.115;elbow.rotation.z=0
+      }
       if(tray){
         arm.rotation.z=s*.104;elbow.rotation.z=-s*.127;
         arm.rotation.x=eat?.675:.172;elbow.rotation.x=eat?.94:1.447;
       }
+    }
+    if(luggage?.visible){
+      // Derive the handle endpoint from the palm after all gesture and gait
+      // transforms. The front rollers keep contact even during a full turn.
+      const grip=luggageGrip.set(0,-.286,-.005);
+      for(const joint of [right.elbow,right.arm,torso,hips])grip.applyQuaternion(joint.quaternion).add(joint.position);
+      const tilt=.131+.224*go,height=grip.y-.035;
+      luggage.position.set(grip.x,.035,grip.z+height*Math.tan(tilt));
+      luggage.rotation.x=-tilt;
+      luggage.scale.y=height/(.79*Math.cos(tilt))
     }
   }
   animate(0);
@@ -533,20 +640,23 @@ export function makeFirstPerson(T,scene,camera,coat) {
     clock+=dt;
     const fly=p.wings||0,ride=p.mode==='bike',bad=p.mode==='shuttle',sit=!!state.desk;
     const speed=p.flying||sit||ride?0:p.speed||0;
+    const contact=Math.sin(Math.PI*(p.settle||0)/.31),flare=p.flare||0;
+    const reach=fly||sit||ride||bad||p.tray?1:(p.handReach??1);
+    const damp=state.steady?.44:1;
     walk=mix(walk,smooth(speed/1.8),1-Math.exp(-15*dt));
     greet=mix(greet,p.wave>0&&!bad&&!ride?1:0,1-Math.exp(-12*dt));
     phase+=dt*(.98+.12*Math.min(8,speed))*TAU;
     // The eye leads the feet as the player bends to look down.
-    const lead=(ride||p.tray?0:p.seated?.226:.49)*smooth((-p.pitch-.3)/1.08);
+    const lead=(ride||p.tray?0:p.seated?.226:.35)*smooth((-p.pitch-.3)/1.08);
     base.position.set(p.x+lead*Math.sin(p.yaw),p.y,p.z+lead*Math.cos(p.yaw));base.rotation.y=(ride||p.tray)?p.dir:p.yaw;
     lower.animate(dt,ride?p.speed:speed,p.air>.06,false,p);
     if(fly)for(const {s,thigh,shin,foot} of limbs){
-      thigh.rotation.x+=(.73+.35*s+.043*Math.sin(clock*2+s))*fly;
-      shin.rotation.x+=.29*fly;foot.rotation.x+=.31*fly
+      thigh.rotation.x+=(.73+.35*s+.043*Math.sin(clock*2+s))*fly*(1-flare);
+      shin.rotation.x+=.29*fly*(1-flare);foot.rotation.x+=.31*fly*(1-flare)
     }
     const f=Math.tan(camera.fov*Math.PI/360),aspect=camera.aspect;
     const look=smooth((-p.pitch-.47)/.94),width=Math.min(1.68,aspect);
-    const breath=.0045*Math.sin(2.1*clock);
+    const breath=.0033*damp*Math.sin(2.1*clock);
     const carry=!!lower.tray,sitting=p.mode==='meal';
     rig.position.copy(camera.position);rig.quaternion.copy(camera.quaternion);
     if(ride||sitting){
@@ -561,17 +671,23 @@ export function makeFirstPerson(T,scene,camera,coat) {
     }
     if(sitting&&carry)lower.tray.scale.setScalar(1);
     for(const {s,arm,palm,racket} of arms){
-      const wave=s<0?greet:0,step=walk*Math.sin(phase)*s;
+      const wave=s<0?greet:0,step=walk*Math.sin(phase)*s*damp;
       const hit=bad&&s>0&&p.swing?Math.sin(Math.PI*clamp(1-p.swing/.54)):0;
-      const depth=.441+.024*step+.042*fly+.029*wave+(sit?.039:0);
-      const spread=.71+.148*look+.083*fly-.09*wave-.041*step;
-      const inset=(width<.85?.021:0);
+      // Let the hands settle below the gaze, with the leading arm rising
+      // a little more than the other. Reach and flight have their own pose.
+      const rest=(1-fly)*(1-wave)*(bad||ride||sit||carry?0:1);
+      const lift=rest*(.205-.097*walk-.042*step+s*.027);
+      const depth=(.445+.019*step+.042*fly+.029*wave+(sit?.039:0))*reach;
+      const spread=.754+.176*look+.072*fly-.108*wave-.038*step+.04*(1-reach);
+      const inset=width<.85?.018:0;
       const x=s*(width*f*depth*spread+inset)-.09*hit;
-      const y=-depth*f*(.845+.10*look-.086*fly-.61*wave-.051*step-.12*hit)+breath+.004*step;
+      const cushion=.072*flare+.026*contact+s*.22*(p.bank||0);
+      const y=-depth*f*(.893+lift+.125*look-.089*fly-.605*wave-.042*step-.12*hit-cushion)-.12*(1-reach)+breath+.004*step;
       arm.position.set(x,y,-depth);
-      arm.rotation.set(-1.30+.13*step+.32*fly+.83*wave+.364*hit,s*(.306+.045*step-.295*fly)+.32*wave*Math.sin(12*clock),-s*(.89-.54*fly-.64*wave),'YXZ');
-      palm.rotation.x=-.67+.53*fly+.64*wave-.14*step-(bad&&s>0?.8:0);
-      arm.scale.setScalar(Math.max(.69,Math.min(1,width*1.46)));
+      arm.rotation.set(-1.30-.21*rest+.18*step+.32*fly+.83*wave+.364*hit-.26*flare,
+        s*(.306+.045*step-.295*fly+.082*rest)+.32*wave*Math.sin(12*clock),-s*(.89-.213*rest-.54*fly-.64*wave+.22*flare),'YXZ');
+      palm.rotation.x=-.67+.53*fly+.64*wave-.14*step-.23*flare-(bad&&s>0?.8:0);
+      arm.scale.setScalar(Math.max(.57,Math.min(1,width*1.46))*reach*Math.min(1,f/.60));
       if(ride){
         arm.position.set(s*.255,1.121,-.419);arm.rotation.set(-1.99,-s*.062,-s*.118,'YXZ');
         arm.scale.setScalar(.93);palm.rotation.x=-.98

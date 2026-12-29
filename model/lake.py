@@ -229,8 +229,11 @@ def buildLake():
         hit(x,z,.64,.64,7.7)
     for side in (-1,1):
         xx=208+side*4.84
-        bench(xx,3.61,0)
-        hit(xx,3.61,2,.74,.97)
+        if side>0:
+            # Both benches sit on the raised island. Use the same local
+            # supports under the conventional slatted bench on its east side.
+            bench(xx,3.61,0,.16)
+            hit(xx,3.61,2,.74,1.13)
         for j in range(9):
             t=j*tau/9
             _fern(r,xx+1.32*cos(t),.15,3.11+.41*sin(t),r.uniform(.41,.79),0)

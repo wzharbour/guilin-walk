@@ -48,9 +48,10 @@ export function buildCampus(buffer){
     const obj=doc.nodes[index],primitive=doc.meshes[obj.mesh].primitives[0];
     const inst=obj.extensions?.EXT_mesh_gpu_instancing?.attributes;
     const mode=obj.extras?.surface;
+    if(mode==='clockHands'||mode==='bulletinFace'||mode==='gateBlade')continue;
     // Static chunks are regrouped in localBlocks and released immediately.
     // Keep only small independent arrays for assets that outlive that step.
-    const keep=inst||mode==='keys'||mode==='water';
+    const keep=inst||['cityBus','motor','coach','rental','keys'].includes(mode)||mode==='water'||mode==='tabbyHead'||mode==='tabbyTail';
     const g=new T.BufferGeometry();
     const position=array(primitive.attributes.POSITION),color=array(primitive.attributes.COLOR_0);
     g.setAttribute('position',new T.BufferAttribute(keep?position.slice():position,3));
@@ -67,7 +68,20 @@ export function buildCampus(buffer){
     m.name=T.PropertyBinding.sanitizeNodeName(obj.name);m.userData={name:obj.name,...obj.extras};
     scene.add(m);
   }
-  return {scene}
+  // The three editor-only displays below are hidden in the game. A view of
+  // their tiny buffer would otherwise keep the entire 150 MB file resident.
+  // Reclaim it explicitly after the static cells have taken their geometry.
+  return {scene,release(){
+    let shared=false;
+    scene.traverse(m=>{
+      if(!m.isMesh)return;
+      for(const a of Object.values(m.geometry.attributes)){
+        if(a.array?.buffer===buffer){shared=true;break}
+      }
+    });
+    if(!shared&&typeof buffer?.transfer==='function')buffer.transfer(0);
+    buffer=null
+  }}
 }
 
 export async function loadCampus(onProgress){
