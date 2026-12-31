@@ -23,7 +23,9 @@ function readPose(p){
   const sport=mode==='ball'||mode==='shuttle';
   const player={x:num(p.x,-1004,618),z:num(p.z,-696,400),y:num(p.y,-.5,250),yaw:num(p.yaw%(Math.PI*2),-7,7),mode,
     speed:num(p.speed,0,70),color:clothes.includes(p.color)?p.color:clothes[0],
-    action:['jump','wave'].includes(p.action)?p.action:'',flying:!mode&&p.flying===true,
+    look:Number.isInteger(p.look)&&p.look>=0&&p.look<4?p.look:0,
+    action:['jump','wave','climb','glide','fall','dash'].includes(p.action)?p.action:'',flying:!mode&&p.flying===true,
+    ...(!mode&&!p.flying&&p.action==='climb'?{grip:num(p.grip,-512,512),pull:n01(p.pull)}:{}),
     bike:mode==='bike'&&Number.isInteger(p.bike)&&p.bike>=0&&p.bike<10?p.bike:null,
     tray:(!mode||mode==='meal')&&Number.isInteger(p.tray)&&p.tray>0&&p.tray<=9?p.tray:0,
     ...(!mode&&p.flying===true?{wings:n01(p.wings??1),flare:n01(p.flare),bank:num(p.bank,-.34,.34),glideSpeed:num(p.glideSpeed??p.speed,0,54)}:{}),

@@ -7,11 +7,12 @@ import {loadCampus} from './campus-reader.js';
 import { ambience } from './air.js';
 import {streets} from './traffic.js';
 import {installStreet} from './walk.js';
+import {pondLife} from './ponds.js';
 import { makeAvatar,makeFirstPerson } from './avatar.js';
 
 const C=h=>new T.Color(h);
 const up=new T.Vector3(0,1,0), point=new T.Vector3(), forward=new T.Vector3();
-const time={value:0}, sundown={value:0};
+const time={value:0}, sundown={value:0},overcast={value:0};
 const patinaMap={value:null};
 const groundShade={value:null},lakeImage={value:null},lakeProjection={value:new T.Matrix4()},lakeBlend={value:0};
 function contactShadows(data){
@@ -40,7 +41,7 @@ function contactShadows(data){
 }
 const shaderHeader = /* glsl */ `
 varying vec3 worldPos;
-uniform float phase, sundown;
+uniform float phase, sundown, overcast;
 uniform sampler2D groundShade,lakeImage,patinaMap;
 uniform mat4 lakeProjection;
 uniform float lakeBlend;
@@ -73,7 +74,7 @@ function surface(mode){
   const snippets={
     ...finishes,
     wall:brickwork,brick:brickwork,dorm:brickwork,canopy:finishes.stone,
-    sign:finishes.bronze,scrub:finishes.flora,street:finishes.metal,parked:finishes.metal,
+    sign:finishes.bronze,scrub:finishes.flora,street:finishes.metal,parked:finishes.metal,motorPaint:finishes.motor,
     meshNet:`
       vec2 p=vec2(worldPos.x-worldPos.z,worldPos.x+worldPos.z+2.*worldPos.y)*10.;
       vec2 edge=abs(fract(p)-.5), aa=clamp(.65*fwidth(p),.03,.21);
@@ -133,7 +134,7 @@ function surface(mode){
         float frame=smoothstep(.007,.047,abs(fract(3.*cell)-.5));
         float cross=smoothstep(.045,.151,abs(fract(v*.76)-.5));
         float sun=lit*frame*cross*smoothstep(1.44,2.41,v)*(1.-smoothstep(5.,6.4,v));
-        diffuseColor.rgb+=vec3(.42,.29,.139)*sun*(1.-sundown*.73);
+        diffuseColor.rgb+=vec3(.42,.29,.139)*sun*(1.-sundown*.73)*(1.-overcast*.94);
       }
     `,
     fixture:`
@@ -200,10 +201,11 @@ function surface(mode){
         vec2 p=vec2(worldPos.x+.94*worldPos.z,worldPos.y);
         vec4 n=texture2D(patinaMap,p*vec2(.415,.189));
         vec4 flakes=texture2D(patinaMap,p*vec2(.192,.122));
-        float t=.624*flakes.b+.24*flakes.g+.39*flakes.a+.129*n.g;
-        vec3 bark=mix(vec3(.133,.121,.094),vec3(.292,.264,.207),smoothstep(.519,.544,t));
-        bark=mix(bark,vec3(.475,.484,.386),smoothstep(.744,.769,t));
-        bark=mix(bark,vec3(.684,.675,.547),smoothstep(.886,.919,t));
+        float t=.622*flakes.b+.242*flakes.g+.368*flakes.a+.137*n.g;
+        t+=.056*(n.a-.5)+.087*(n.b-.5);
+        vec3 bark=mix(vec3(.133,.121,.094),vec3(.259,.257,.215),smoothstep(.519,.544,t));
+        bark=mix(bark,vec3(.407,.414,.351),smoothstep(.744,.769,t));
+        bark=mix(bark,vec3(.642,.645,.55),smoothstep(.886,.919,t));
         diffuseColor.rgb=mix(color,bark,.81)*(.88+.209*n.r+.073*n.g);
         diffuseColor.rgb*=.617+.379*smoothstep(.05,.67,worldPos.y);
       }else{
@@ -227,7 +229,7 @@ function surface(mode){
       vec3 deep=canal?vec3(.017,.043,.04):vec3(.036,.171,.153);
       vec3 pale=canal?vec3(.149,.241,.253):vec3(.245,.438,.467);
       diffuseColor.rgb=mix(deep,pale,pow(view,3.))*(.91+.04*w+.036*g);
-      if(lakeBlend>0.&&((canal&&cameraPosition.x<85.)||(!canal&&cameraPosition.x>=85.))){
+      if(lakeBlend>0.&&((canal&&cameraPosition.x<85.)||(!canal&&(cameraPosition.x>=85.||cameraPosition.z< -410.)))){
         vec4 q=lakeProjection*vec4(worldPos,1.);
         vec2 ripple=canal?vec2(w*.00042,g*.00109+.00052*c):vec2(w*.0027,g*.0035);
         vec2 uv=q.xy/q.w*.5+.5+ripple;
@@ -248,7 +250,7 @@ function surface(mode){
   if(snippets[mode]){
     mat.customProgramCacheKey=()=>mode;
     mat.onBeforeCompile=sh=>{
-      sh.uniforms.phase=time;sh.uniforms.sundown=sundown;
+      sh.uniforms.phase=time;sh.uniforms.sundown=sundown;sh.uniforms.overcast=overcast;
       if(mode==='water')Object.assign(sh.uniforms,{lakeImage,lakeProjection,lakeBlend});
       sh.uniforms.groundShade=groundShade;sh.uniforms.patinaMap=patinaMap;
       sh.vertexShader='varying vec3 worldPos;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n\n#ifdef USE_INSTANCING\nworldPos=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;\n#else\nworldPos=(modelMatrix*vec4(position,1.)).xyz;\n#endif\n');
@@ -349,6 +351,54 @@ function beacon(scene){
     frame.rotation.y=gem.rotation.y=t*1.55;
   };
 }
+// Render the selected player with the game's own renderer. Only redraw when
+// the user changes clothes, view or rotation. A separate scene leaves the
+// campus lighting and the live multiplayer pose untouched.
+function characterStage(renderer){
+  const room=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,24);
+  const sun=new T.DirectionalLight(0xffebce,2.22);sun.position.set(-4,5,4);
+  const fill=new T.DirectionalLight(0xeaf1ff,.65);fill.position.set(4,2,3);
+  const rim=new T.DirectionalLight(0xffebce,1.64);rim.position.set(2,5,-6);
+  room.add(sun,fill,rim,new T.HemisphereLight(0xe2efff,0xc7bec2,1.51));
+  room.background=C(0xc5d4c9);
+  const viewport=new T.Vector4();
+  let person=null,previous='',last='';
+  return function preview(target){
+    if(!target)return;
+    const {canvas,look,color,angle,mode}=target;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const k=look+'-'+color+'-'+mode,tag=[k,w,h,angle].join('/');
+    if(last===tag&&target.drawn)return;
+    last=tag;target.drawn=true;
+    const sail=mode===2;
+    if(previous!==k){
+      if(person)room.remove(person.root);
+      person=makeAvatar(T,color,look);room.add(person.root);
+      const pose=sail?{gliding:true,wings:1,spread:1,glideSpeed:6,flying:true}:{};
+      for(let i=0;i<24;i++)person.animate(.016,0,false,false,pose);
+      previous=k
+    }
+    person.root.rotation.y=Math.PI+angle;
+    const yc=mode===0?1.474:sail?1.148:.87;
+    const zoom=mode===0?Math.max(.637,.48*h/w):sail?Math.max(2.25,3.84*h/w):1.96;
+    camera.left=-zoom*.5*w/h;camera.right=-camera.left;camera.top=zoom*.5;camera.bottom=-camera.top;
+    camera.position.set(0,yc+(sail?3.67:mode===0?.62:1.26),9);camera.lookAt(0,yc,0);camera.updateProjectionMatrix();
+    const screen=renderer.domElement;
+    const d=Math.min(2,screen.width/w,screen.height/h),ratio=renderer.getPixelRatio();
+    canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d);
+    renderer.getViewport(viewport);
+    const pending=renderer.shadowMap.needsUpdate;
+    try{
+      renderer.shadowMap.needsUpdate=false;
+      renderer.setViewport(0,0,canvas.width/ratio,canvas.height/ratio);
+      renderer.render(room,camera);
+      canvas.getContext('2d',{alpha:false}).drawImage(screen,0,screen.height-canvas.height,canvas.width,canvas.height,0,0,canvas.width,canvas.height)
+    }finally{
+      renderer.setViewport(viewport);renderer.shadowMap.needsUpdate=pending
+    }
+  }
+}
 export async function makeWorld(view,data,progress){
   const renderer=new T.WebGLRenderer({canvas:view,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
   addEventListener('pagehide',e=>{
@@ -394,7 +444,7 @@ export async function makeWorld(view,data,progress){
   let catHead=null,catTail=null,attention=0;
   gltf.scene.traverse(m=>{
     if(!m.isMesh)return;
-    const mode=m.userData.surface||'main';
+    const mode=m.userData.surface==='parked'&&m.name.includes('路边停车')?'motorPaint':m.userData.surface||'main';
     if(data.tabby&&(mode==='tabbyHead'||mode==='tabbyTail')){
       const head=mode==='tabbyHead', pivot=data.tabby[head?'head':'tail'];
       m.geometry.translate(-pivot[0],-pivot[1],-pivot[2]);
@@ -428,6 +478,7 @@ export async function makeWorld(view,data,progress){
   const updateBlocks=localBlocks(scene,blocks,mats,mirrorSkip,seeing,renderer.extensions.has('WEBGL_multi_draw'));blocks.length=0;
   const lightSlope={value:new T.Vector2(47/48,69/48)};
   gltf.release?.();
+  const ponds=(data.ponds||[]).map(r=>{const x=r.map(p=>p[0]),z=r.map(p=>p[1]);return [Math.min(...x),Math.max(...x),Math.min(...z),Math.max(...z)]});
   const updateTrees=park(scene,trees,seeing,patinaMap,lightSlope);
   const lampGeo=new T.SphereGeometry(.28,7,5),lampMat=new T.MeshBasicMaterial({color:0xfff7bb});
   const lamps=new T.InstancedMesh(lampGeo,lampMat,data.lamps.length);
@@ -437,6 +488,7 @@ export async function makeWorld(view,data,progress){
   const stage=new T.PointLight(0xff9922,0,14,1.6);stage.position.set(86,2.89,136.5);scene.add(stage);
   const insideLight=new T.PointLight(0xffefcf,0,15,1.6);scene.add(insideLight);
   const updateBeacon=beacon(scene);
+  const skyGrey=C(0xc8d2da),sunGrey=C(0xe5eaf1),hemiGrey=C(0xf0f3ff);
   const skyDay=C(0xc5dcf0),skyDusk=C(0xf6b897),sunDay=C(0xfff1d4),sunDusk=C(0xff995f),hemiDay=C(0xddefff),hemiDusk=C(0xffcab6);
   const target=new T.Vector3(4000,0,4000);
   const doorObjects=Object.values(doors);
@@ -451,8 +503,8 @@ export async function makeWorld(view,data,progress){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   }
   addEventListener('resize',resize);resize();
-  function actor(color){
-    const a=makeAvatar(T,color);scene.add(a.root);
+  function actor(color,look=0){
+    const a=makeAvatar(T,color,look);scene.add(a.root);
     a.root.traverse(m=>{m.castShadow=false});
     const shadow=blobShadow(scene);
     return {root:a.root,joints:a.joints,remove(){scene.remove(a.root,shadow);shadow.geometry.dispose();shadow.material.map.dispose();shadow.material.dispose()},
@@ -460,9 +512,10 @@ export async function makeWorld(view,data,progress){
         a.root.visible=shadow.visible=show;
         if(!show)return;
         a.root.position.set(p.x,p.y,p.z);a.root.rotation.y=p.dir;
-        a.animate(dt,p.flying?(p.glideSpeed??p.speed):p.speed,p.air>.06,p.wave>0,p);shadow.visible=!p.flying&&!p.seated;
+        a.detail(a.root.position.distanceTo(camera.position));
+        a.animate(dt,p.flying?(p.glideSpeed??p.speed):p.speed,p.air>.06,p.wave>0,p);shadow.visible=!p.flying&&!p.seated&&!p.climbing&&p.air<2.52;
         shadow.position.set(p.x,p.y-(p.air||0)+.034,p.z);
-        shadow.material.opacity=1-(p.air||0)*.38;
+        shadow.material.opacity=Math.max(0,1-(p.air||0)*.38);
       }};
   }
   // Return screen coordinates only. Resolve nearby players together before
@@ -487,9 +540,10 @@ export async function makeWorld(view,data,progress){
     if(el._py!==top){el.style.top=top+'px';el._py=top}
     if(el.dataset.edge!==edge)el.dataset.edge=edge;
   }
+  let animatePond=null;
   let first=null;
   landingGuide.name='降落位置';
-  return {scene,renderer,camera,actor,doors,traffic,projectPeer,positionHud,keyboard,page:archive.page,
+  return {scene,renderer,camera,actor,preview:characterStage(renderer),doors,traffic,projectPeer,positionHud,keyboard,page:archive.page,
     async prepare(){
       // The compact preset only needs the current view. Avoid compiling the
       // full campus and allocating reflection targets on a small handset.
@@ -547,12 +601,14 @@ export async function makeWorld(view,data,progress){
     draw(t,dt,p,s,goal){
       time.value=t;
       sundown.value+=((s.dusk?1:0)-sundown.value)*Math.min(1,dt*2.2);
-      const night=sundown.value;
+      overcast.value+=((s.cloudy&&!s.dusk?1:0)-overcast.value)*Math.min(1,dt*2.2);
+      const night=sundown.value,cloud=overcast.value;
       lamps.visible=night>.38;
-      scene.fog.color.lerpColors(skyDay,skyDusk,night);
-      sun.color.lerpColors(sunDay,sunDusk,night);hemi.color.lerpColors(hemiDay,hemiDusk,night);
+      scene.fog.color.lerpColors(skyDay,skyDusk,night).lerp(skyGrey,cloud);
+      sun.color.lerpColors(sunDay,sunDusk,night).lerp(sunGrey,cloud);hemi.color.lerpColors(hemiDay,hemiDusk,night).lerp(hemiGrey,cloud);
       const inStudy=!!s.inside&&!s.drone;
-      hemi.intensity=(inStudy?2.09:1.31)-(inStudy?.41:.528)*night;sun.intensity=3.49-.87*night;
+      hemi.intensity=(inStudy?2.09:1.31)-(inStudy?.41:.528)*night+(inStudy?.24:1.08)*cloud;sun.intensity=3.49-.87*night-2.79*cloud;
+      fill.intensity=.326-.165*cloud;
       hemi.groundColor.setRGB(inStudy?.865:.482,inStudy?.791:.523,inStudy?.653:.64);
       for(const [key,m] of paintList){
         if(key==='lighting')m.emissive.setScalar(.66+night*.28);
@@ -560,15 +616,20 @@ export async function makeWorld(view,data,progress){
         if(key==='glass')m.opacity=inStudy?.161:.846;
       }
       const eye=camera.position;
+      if(!animatePond&&eye.z<-156)animatePond=pondLife(T,scene);
+      if(animatePond)animatePond(t,dt,eye,!high);
 
       for(const d of doorObjects)d.root.visible=d.root.position.distanceToSquared(eye)<(high?136:95)**2;
       landingGuide.visible=false;
       const survey=eye.y>70;
       const body=!!(s.active&&s.fp&&!s.drone&&!s.clean&&!s.photoFov&&s.mode!=='piano'&&dt>0);
-      if(body&&!first)first=makeFirstPerson(T,scene,camera,p.color);
+      if(body&&(!first||first.look!==p.look||first.color!==p.color)){
+        if(first)scene.remove(first.rig,first.base);
+        first=makeFirstPerson(T,scene,camera,p.color,p.look);first.look=p.look;first.color=p.color
+      }
       if(first)first.show(false,p,dt,s);
       const clip=body?.065:survey?2:.09;
-      scene.fog.density=survey?Math.min(.00112,.31/eye.y):Math.min(.0035,.129/Math.max(1,eye.y));
+      scene.fog.density=survey?Math.min(.00112,.31/eye.y):Math.min(.0035+.0011*cloud,.129/Math.max(1,eye.y));
       const dim=eye.y>140?815:eye.y>45?274:eye.y>15?134:38;
       if(dim!==range||camera.near!==clip){
         range=dim;
@@ -589,7 +650,7 @@ export async function makeWorld(view,data,progress){
       insideLight.position.set(p.x,(p.y||0)+2.71,p.z-.78);
       stage.intensity=s.show?28+15*Math.sin(t*3.5):0;
       stage.color.setHSL((t*.14)%1,.88,.61);
-      updateBeacon(goal,t);air(t,dt,night);
+      updateBeacon(goal,t);air(t,dt,night,cloud);
       const lakeDistance=Math.hypot(eye.x-219,eye.z+12,eye.y);
       camera.getWorldDirection(forward);
       const inView=lakeDistance<63||(219-eye.x)*forward.x+(-12-eye.z)*forward.z-eye.y*forward.y> -20;
@@ -597,9 +658,10 @@ export async function makeWorld(view,data,progress){
       // levels and disjoint view ranges. Skip it on the gate-facing approach.
       const river=data.canal,dx=river?river.x-eye.x:Infinity;
       const byCanal=!!river&&Math.abs(dx)<39&&eye.z>river.spans[0][0]-13&&eye.z<river.spans.at(-1)[1]+13;
-      const waterY=byCanal?river.level:.065;
+      const shore=eye.z< -204?ponds.reduce((d,[l,r,n,b])=>Math.min(d,Math.hypot(Math.max(0,l-eye.x,eye.x-r),Math.max(0,n-eye.z,eye.z-b),eye.y)),Infinity):Infinity;
+      const waterY=byCanal?river.level:shore<69?.024:.065;
       const looksAtRiver=byCanal&&(Math.abs(dx)<river.half||dx*forward.x>-.57*Math.abs(dx)||forward.y<-.6);
-      const blend=byCanal?(looksAtRiver?(39-Math.hypot(dx,eye.y-waterY))/18:0):inView?(115-lakeDistance)/35:0;
+      const blend=byCanal?(looksAtRiver?(39-Math.hypot(dx,eye.y-waterY))/18:0):shore<69?(69-shore)/32:inView?(115-lakeDistance)/35:0;
       // On a phone keep the reflection on the bridge. Refresh it at a lower
       // frequency while moving and reuse it for slow head movement.
       const lightCanal=!high&&byCanal&&Math.abs(dx)<12.2&&eye.y<8;
@@ -610,7 +672,7 @@ export async function makeWorld(view,data,progress){
       const jump=mirrorY!==waterY||dt===0||shift>12||rotation>.64||
         camera.aspect!==mirror.aspect||Math.abs(mirror.fov-camera.fov)>7;
       const stale=t-mirrorTime>(high?.78:1.45)||shift>1.14||rotation>.213||
-        Math.abs(night-mirrorLight)>.14||Math.abs(mirror.fov-camera.fov)>1.2;
+        Math.abs(night-cloud-mirrorLight)>.14||Math.abs(mirror.fov-camera.fov)>1.2;
       const reflective=lakeBlend.value>0 && (jump||stale&&(high||t-mirrorTime>.115));
       if(!renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=false;
       // On a moving shadow update draw the union of camera and light
@@ -641,7 +703,7 @@ export async function makeWorld(view,data,progress){
       }
       updateBlocks(camera,s,high);updateTrees(camera,high,!!inStudy);archive.update(t,camera,s,night,high);
       if(reflective){
-        mirrorTime=t;mirrorLight=night;oldEye.copy(eye);oldLook.copy(camera.quaternion);
+        mirrorTime=t;mirrorLight=night-cloud;oldEye.copy(eye);oldLook.copy(camera.quaternion);
         mirror.copy(camera,false);camera.getWorldDirection(focus);focus.add(eye);
         mirrorY=waterY;mirror.position.y=2*waterY-eye.y;focus.y=2*waterY-focus.y;mirror.up.set(0,-1,0);
         mirror.lookAt(focus);mirror.updateMatrixWorld();

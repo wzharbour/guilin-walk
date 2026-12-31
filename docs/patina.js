@@ -49,15 +49,24 @@ export const finishes={
       diffuseColor.rgb*=.95+grain*1.26+.17*(bed-.5)+wear;
       float gloss=pow(1.-abs(normalize(cameraPosition-worldPos).y),5.);
       diffuseColor.rgb+=vec3(.003,.004,.008)*gloss;
-    }else if(m.g>1.43*m.r&&m.b>.304&&m.b<m.g&&worldPos.x< -284.){
+    }else if(m.g>1.43*m.r&&m.b>.274&&m.b<m.g){
+      // Pressed mint paving. The central boss sits in a trio of rounded
+      // channels that continue into the adjoining mould at both edges.
       vec2 uv=p*2.;
       vec2 edge=abs(fract(uv)-.5);
-      vec2 tile=abs(fract(uv*2.)-.5);
-      float repeatArc=abs(fract(length(tile)*4.75)-.5);
-      float groove=1.-smoothstep(.027,.073,repeatArc);
-      float visibility=1.-smoothstep(.07,.36,max(fwidth(uv.x),fwidth(uv.y)));
-      float joint=smoothstep(.474,.5,max(edge.x,edge.y));
-      diffuseColor.rgb*=.936+grain*.69+.138*(hash(floor(uv))-.5)+visibility*(groove*.186-joint*.41);
+      float width=max(.003,max(fwidth(uv.x),fwidth(uv.y))*.61);
+      vec2 rel=abs(fract(uv*2.)-.5);
+      vec2 curve=abs(rel-.5)-vec2(.018,.178);
+      float corner=length(max(vec2(0.),curve))+min(max(curve.x,curve.y),0.);
+      float channel=min(abs(corner-.235),min(abs(corner-.313),abs(corner-.391)));
+      float ring=abs(length(rel)-.137);
+      float groove=1.-smoothstep(.009,.022+width*1.92,min(channel,ring));
+      float visibility=1.-smoothstep(.012,.086,width);
+      float joint=smoothstep(.48-width,.506+width,max(edge.x,edge.y));
+      float damp=smoothstep(.456,.58,sand.a*.6+grit.b*.4);
+      diffuseColor.rgb*=.968+grain*.672+.166*(hash(floor(uv))-.5)-damp*.108;
+      diffuseColor.rgb*=1.-.395*joint*(1.-smoothstep(.039,.311,width));
+      diffuseColor.rgb+=vec3(.141,.132,.117)*visibility*groove;
     }else if(m.r>.24||m.g>m.r*1.28){
       vec2 cells=p*vec2(1.19,1.84);
       float cell=smoothstep(.469,.498,max(abs(fract(cells.x)-.5),abs(fract(cells.y)-.5)));
@@ -72,6 +81,28 @@ export const finishes={
     float rain=texture2D(patinaMap,uv*vec2(.61,.054)).b;
     diffuseColor.rgb*=.938+.195*(grit.r-.5)+.14*(grit.a-.5)+.104*(grit.b-.5)+.115*rain;
     diffuseColor.rgb*=.748+.252*smoothstep(0.,.88,worldPos.y);
+ `,
+ // Sky and reflected horizon on the clear coat. Vary with view direction
+ // and the actual panel normal, without a cubemap per animated vehicle.
+ motor: /* glsl */ `
+    vec3 N=normalize(cross(dFdx(worldPos),dFdy(worldPos)));
+    vec3 V=normalize(cameraPosition-worldPos);
+    vec3 R=reflect(-V,N);
+    float fres=pow(1.-clamp(abs(dot(N,V)),0.,1.),3.);
+    vec3 paint=diffuseColor.rgb;
+    float glass=step(paint.r*1.57,paint.b)*step(.84,worldPos.y)*step(paint.g,.18);
+    vec3 light=mix(vec3(.56,.749,.96),vec3(.71,.76,.819),overcast);
+    light=mix(light,vec3(.836,.532,.396),sundown);
+    float top=smoothstep(.12,.37,R.y);
+    float skyline=texture2D(patinaMap,R.xz*.207+worldPos.xz*.0028).b;
+    float band=smoothstep(.09,.155,R.y+.08*skyline);
+    float clearcoat=(.025+.139*fres)*smoothstep(.267,.79,worldPos.y);
+    diffuseColor.rgb=paint*mix(.827,1.021,band)+light*clearcoat*(.1+.59*band+.63*top);
+    float trees=texture2D(patinaMap,R.xz*.47+worldPos.xz*.012).a;
+    float strip=smoothstep(-.09,.04,R.y+.13*trees+.08*skyline);
+    diffuseColor.rgb+=light*glass*(.059*top+.039*band+.025*skyline+.094*fres+.05*strip);
+    diffuseColor.rgb*=1.-.34*glass*(1.-strip);
+    diffuseColor.rgb+=vec3(.009,.014,.018)*pow(max(.0,1.-abs(R.y-.028)),28.);
  `,
  metal: `
     vec4 grit=texture2D(patinaMap,worldPos.xy*.471+worldPos.zy*.381);

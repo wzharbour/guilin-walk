@@ -555,6 +555,23 @@ def lectureHall(x,z,w,d):
             box('#a6bfbb',x+s*(w/2-.511),5.436,uz,.12,3.76,2.13)
             for h in [3.61,4.78,5.953,7.25]:box(WAL,x+s*(w/2-.614),h,uz,.13,.069,2.16)
             for t in [-1,0,1]:box(WAL,x+s*(w/2-.615),5.44,uz+t*1.063,.131,3.754,.064)
+            # Exterior counterparts of the four existing tall windows. These
+            # share the auditorium's own bay spacing and transom levels.
+            q=Front(x+s*(w/2+.008),uz,s*pi/2)
+            q.b('#65503e',0,5.436,.042,2.318,3.913,.104)
+            q.b('#30383b',0,5.436,.106,2.198,3.776,.059)
+            for v in (-1,1):
+                for j in range(3):
+                    facing(q,v*.539,4.176+1.217*j,.139,1.011,1.131,('#68736f','#4d5858','#626f72')[(k+j)%3])
+            for h in [3.594,4.78,5.953,7.236]:q.b('#4a3633',0,h,.161,2.19,.067,.066)
+            for t in (-1,0,1):q.b('#51423a',t*1.065,5.425,.179,.061,3.733,.063)
+            q.b('#aa8f70',0,3.482,.126,2.393,.132,.284)
+            q.b('#8f4936',1.481,4.136,.071,.201,8.238,.152)
+            if k in (0,2):condenser(q,.375,2.926,.3)
+        q=Front(x+s*(w/2+.007),z-d*.5,s*pi/2)
+        q.b('#757267',0,.459,.046,d,.926,.124)
+        q.b('#bbb1a1',0,.957,.097,d,.091,.198)
+        drainpipe(q,s*6.539,8.145,'#d1cbc0',.141)
         for i in range(3):
             for j in range(2):_hallWindow(x+s*(4.191+3.13*i),2.3+4.12*j,z+.18,1.973,2.371,1,1,i+j)
         box('#63432d',x+s*2.029,1.72,z,.167,3.44,.504)

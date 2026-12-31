@@ -47,7 +47,7 @@ def footprint(oid,name,storeys,use,ring):
     campus=zone!=district
     name=name.replace('上海师范大学','') if name else ''
     name=buildingNames.get(key,name)
-    heights={715:9,735:5,761:6,727:5,765:2,640:5,652:4,653:6,719:4,720:3,726:3,698:10,644:3,706:5,734:8,752:6,754:4,738:4,692:4,697:4,757:3,755:4,659:5,646:3}
+    heights={715:9,735:5,761:6,718:3,727:3,765:2,640:5,652:4,653:6,719:4,720:3,726:3,698:10,644:3,706:5,734:8,752:6,754:4,738:4,692:4,697:4,757:3,755:4,659:5,646:3}
     if key in [709,710]:storeys=16
     if key in residences:heights[key]=9 if key in (763,764) else 6
     if key in range(780,788):heights[key]=6

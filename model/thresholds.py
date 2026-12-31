@@ -15,7 +15,7 @@ def fleet():
         # different stop locations, but the same two shared vehicle meshes.
         for z in ((-628,-317,12,114,386) if side>0 else (-608,-183,139,367,-377)):
             linkStreet('桂林路 · 低地板公交',side*8.34,.067,z,lambda:bus(0,0,1,0,True),'cityBus',0 if side>0 else pi)
-        for z in ((-491,-119,265) if side>0 else (-496,-53,246)):
+        for z in ((-425,-119,265) if side>0 else (-549,-53,246)):
             linkStreet('桂林路 · 校园大巴',side*8.34,.067,z,touringCoach,'coach',0 if side>0 else pi)
     def rentalShape():
         _bicycle(0,0,1,0,_StreetRng(22))

@@ -2,7 +2,7 @@
 默认生成本地单人网页。传入 --online 后，配合 online/ 的 Worker 与 D1 运行公共校园。
 """
 from pathlib import Path
-import shutil, gzip, zipfile, json, hashlib, os, sys, re
+import shutil, gzip, zipfile, json, hashlib, os, sys, re, subprocess
 public='--online' in sys.argv
 pages='--pages' in sys.argv
 if public and pages:raise SystemExit('选择 --online 或 --pages 其中一个')
@@ -17,6 +17,7 @@ dist.mkdir(exist_ok=True,parents=True)
 本项目是独立制作的徐汇校园探索游戏。校园造型、店铺和菜品有艺术加工，与学校和实际商家没有运营关系。
 
 - game.js 负责游戏主循环，room.js 管理同伴，chat.js 显示同场消息，public-campus.js 与在线服务通信。
+- 按 I 进入冬日街拍，按 N 走访桂林公园和康健园，按 Y 选外观。公共和局域网房间按回车聊天。
 - game.js 内的桂林路街景串起 44 站。walk.js 负责双面钟、屏幕、门禁和行人倒计时。
 - xuhui.glb.gz 是 Blender 导出的 GLB。world.json 包含校园布局和碰撞体。
 - 公共版由同源 Worker 和 D1 提供单一公共大厅。无需注册，点击进入后系统分配角色称呼。只展示游戏内状态，进度保留在浏览器。
@@ -27,10 +28,24 @@ for f in game.rglob('*'):
  if not f.is_file() or f.name in ['index.html','campus.glb']:continue
  path=dist/f.relative_to(game);path.parent.mkdir(exist_ok=True,parents=True);shutil.copyfile(f,path)
 raw=(game/'campus.glb').read_bytes() if (game/'campus.glb').exists() else gzip.decompress((src/'docs/xuhui.glb.gz').read_bytes())
-packed=gzip.compress(raw,7,mtime=0)
+# Reuse the verified archive on a second build (e.g. Pages after Sites).
+# XUHUI_GZIP may name an installed libdeflate-gzip binary. The result is
+# ordinary gzip and the browser still uses native streaming decompression.
+def pack_model():
+ for file in (src/'公共版资源/dist/xuhui.glb.gz',src/'docs/xuhui.glb.gz',dist/'xuhui.glb.gz'):
+  if not file.exists():continue
+  try:
+   block=file.read_bytes()
+   if len(block)<=24*1024**2 and gzip.decompress(block)==raw:return block
+  except (OSError,EOFError):pass
+ encoder=os.environ.get('XUHUI_GZIP')
+ if encoder:
+  return subprocess.run([encoder,'-12','-c'],input=raw,stdout=subprocess.PIPE,check=True).stdout
+ return gzip.compress(raw,9,mtime=0)
+packed=pack_model()
+if gzip.decompress(packed)!=raw:raise ValueError('Model compression verification failed')
 (dist/'xuhui.glb.gz').write_bytes(packed)
 if len(packed)>24*1024**2:print('NOTICE: split the model before upload',len(packed))
-assert gzip.decompress(packed)==raw
 html=(game/'index.html').read_text('utf8')
 html=html[:html.index('<script>\nif(location.protocol')]+'''<script type="module" src="./start.js"></script></body></html>'''
 # Prepare the renderer and controls in parallel with the larger model download.
@@ -125,10 +140,12 @@ with zipfile.ZipFile(lan,'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
 如校园无线网开启设备隔离，局域网设备可能互相无法访问。可在允许设备互访的家庭网络或个人热点下使用。
 房主可使用单人游玩.cmd 独自漫游。单人和联机房间分开。
 
-WASD 移动，鼠标转向或按住左键拖动，Shift 加速，V 换视角，M 地图，H 帮助，E 互动。
+WASD 移动，鼠标转向或按住左键拖动，轻按 Shift 或右键冲刺，按住 Shift 疾跑，V 换视角，M 地图，H 帮助，E 互动。
 L 实景路线，方括号左右键切换机位，X 退出路线。H 可以调整转向灵敏度、平滑和画质。
 按 K 选「桂林路街景」，可从桥头走到校门和西操场。点左右箭头或按 L 换站。路上靠近闸机即可通行。
-F 飞行或降落，E 上升，Q 下降，B 全校航拍，T 黄昏，P 照片，U 隐藏界面。
+Y 选择人物造型和外套，I 进入冬日街拍，N 打开北面双园。按回车打开同场聊天，再按回车发送，Esc 退出。
+空格跳跃，空中再按一次展开滑翔翼，再按收翼。攀岩点贴墙按 W 上攀，A / D 横移，S 下移，空格蹬跃，C 松手。
+F 自由飞行或降落，E 上升或复飞，Q 下降，B 全校航拍，T 在晴日、日暮、阴天间切换，P 照片，U 隐藏界面。
 K 选择校园活动或校园生活，使用游戏扫码骑行、在食堂点餐、看取景路线。W 前进，A / D 转向，空格刹车，E 在路边锁车。球类中按 E 离开，按 V 可换视角。
 一教内按 E 查看黑板，J 入座，V 切换视角，E 或 J 起身。可沿东楼梯逐层走到五楼。
 足球用空格或左键蓄力，松开射门。C 短传，Q 找球。多人按入场情况分队。

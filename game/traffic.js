@@ -13,7 +13,11 @@ export function streets(T,scene,data){
   const mats=[0xf43f36,0xffad31,0x32ed9f];
   const signals=new T.InstancedMesh(new T.CircleGeometry(.146,13),new T.MeshBasicMaterial({side:T.DoubleSide}),64);
   const lamps=new T.InstancedMesh(new T.PlaneGeometry(.348,.09),new T.MeshBasicMaterial({color:0xff3329}),160);
-  const shadow=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x161d23,transparent:true,depthWrite:false,opacity:.46}),110);
+  // Feathered tyre and chassis contact shadow, shared by the whole fleet.
+  const pad=document.createElement('canvas');pad.width=96;pad.height=192;
+  const pen=pad.getContext('2d');pen.filter='blur(6px)';pen.fillStyle='#fff';
+  pen.fillRect(13,13,70,166);pen.filter='blur(2px)';pen.fillStyle='#ffffff9c';pen.fillRect(17,16,62,160);
+  const shadow=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(pad),color:0x0d1115,transparent:true,depthWrite:false,opacity:.64}),110);
   for(const obj of [signals,lamps,shadow]){
     obj.count=0;obj.frustumCulled=false;obj.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(obj)
   }
@@ -42,15 +46,22 @@ export function streets(T,scene,data){
     g.fillStyle='#ffcc56';for(const y of [118,145])g.fillRect(4,y,56,4);
     g.fillStyle='#a9babc';g.fillRect(4,177,56,5)
   });
-  const hub=badge(128,128,272,(g,w,h)=>{
-    g.translate(64,64);
-    for(const [r,c] of [[63,'#838c90'],[58,'#cbd2d1'],[52,'#40474a'],[24,'#9ca5a9']]){
-      g.beginPath();g.fillStyle=c;g.arc(0,0,r,0,Math.PI*2);g.fill()
+  const hub=badge(192,192,272,g=>{
+    g.translate(96,96);
+    const disc=(r,c)=>{g.beginPath();g.fillStyle=c;g.arc(0,0,r,0,Math.PI*2);g.fill()};
+    const chrome=g.createLinearGradient(-68,-86,94,86);
+    for(const [at,c] of [[0,'#6e767e'],[.17,'#e0e3df'],[.39,'#899598'],[.65,'#e2e4e2'],[1,'#65737c']])chrome.addColorStop(at,c);
+    disc(95,'#4c5257');disc(92,chrome);disc(86,'#23272b');disc(69,'#474e50');
+    for(let i=0;i<7;i++){
+      g.rotate(2*Math.PI/7);
+      g.beginPath();g.moveTo(18,-8);g.lineTo(72,-13);g.lineTo(90,0);
+      g.lineTo(89,6);g.lineTo(70,0);g.lineTo(36,4);
+      g.lineTo(82,21);g.lineTo(81,27);g.lineTo(19,9);
+      g.closePath();g.fillStyle=chrome;g.fill();
     }
-    for(let i=0;i<6;i++){
-      g.rotate(Math.PI/3);
-      g.fillStyle='#b7c0be';g.fillRect(19,-5,36,11);
-      g.fillStyle='#414544';g.fillRect(13,-3,6,6)
+    disc(28,'#4d5559');disc(25,chrome);disc(14,'#394146');
+    for(let i=0;i<5;i++){
+      g.rotate(2*Math.PI/5);g.save();g.translate(19,0);disc(3.4,'#25292b');g.restore()
     }
   });
   const slate=(label,school=false)=>badge(512,80,24,(g,w,h)=>{
@@ -156,7 +167,49 @@ export function streets(T,scene,data){
     }
     service.ready();updateSignals()
   }
+  // Two signal pairs face the square. Share the textures and the same
+  // crossing phase used by traffic and walkers, including the clearance time.
+  const panels=[];
+  if(data.winterStops?.includes('winterGate')){
+    const plate=new T.PlaneGeometry(.486,1.274);
+    for(let j=0;j<2;j++){
+      const cv=document.createElement('canvas');cv.width=96;cv.height=256;
+      const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;
+      const material=new T.MeshBasicMaterial({map:texture,toneMapped:false});
+      for(const side of [-1,1]){
+        const mesh=new T.Mesh(plate,material);
+        mesh.position.set(-11.094,5.342,-489.5+side*5.57+.304-j*.608);
+        mesh.rotation.y=Math.PI/2;
+        scene.add(mesh);
+      }
+      panels.push({texture,ctx:cv.getContext('2d')});
+    }
+  }
+  let lastStreet='';
+  function updateSquare(){
+    if(!panels.length)return;
+    const {t,walk}=signal(-489.5);
+    const ticks=Math.ceil((walk?30:t>=30?48:16)-t);
+    const stamp=String(walk)+ticks;
+    if(stamp===lastStreet)return;
+    lastStreet=stamp;
+    for(const [i,{texture,ctx:c}] of panels.entries()){
+      c.fillStyle='#191c20';c.fillRect(0,0,96,256);c.save();
+      c.fillStyle='#302123';c.beginPath();c.arc(48,59,40,0,Math.PI*2);c.fill();
+      const col=walk?'#12ffa2':'#ff203a';
+      c.shadowColor=col;c.shadowBlur=11;c.strokeStyle=col;c.lineWidth=11;c.lineJoin='round';c.lineCap='round';
+      c.fillStyle=col;
+      if(i===0){
+        c.beginPath();c.moveTo(47,33);c.lineTo(20,59);c.lineTo(47,85);c.moveTo(20,59);c.lineTo(76,59);c.stroke()
+      }else{
+        c.beginPath();c.arc(48,59,32,0,Math.PI*2);c.fill();
+        c.font='bold 72px Consolas,monospace';c.textAlign='center';c.fillText(String(ticks).padStart(2,'0'),48,207,91)
+      }
+      c.restore();texture.needsUpdate=true
+    }
+  }
   function updateSignals(){
+    updateSquare();
     signals.count=0;
     for(const {x,z,side,center} of lights){
       const {walk,car,t}=signal(center);
@@ -197,10 +250,10 @@ export function streets(T,scene,data){
       const d2=(c.x-eye.x)**2+(z-eye.z)**2;
       if(d2>range2||seeing&&!seeing.sphere(c.x,c.large?1.83:1,c.z,c.large?6.68:3.1))continue;
       put(c.mesh,c.x,.067,z,c.theta);
-      put(shadow,c.x,.085,z,0,c.large?2.718:2.056,c.large?11.64:4.38,-Math.PI/2);
+      put(shadow,c.x,.085,z,0,c.large?3.65:2.716,c.large?13.64:5.284,-Math.PI/2);
       if(c.brake)for(const k of [-1,1]){
         if(c.large)put(lamps,c.x+k*1.036,1.026,z+(c.bus?6.02:5.972)*c.side,c.theta,.126,.387);
-        else put(lamps,c.x+k*.513,.749,z+2.303*c.side,c.theta)
+        else put(lamps,c.x+k*.513,.749,z+2.317*c.side,c.theta)
       }
       trimVehicle(c,z,d2,high)
     }

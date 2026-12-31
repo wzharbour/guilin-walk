@@ -79,7 +79,7 @@ function makeSky(T,rand) {
   const sky=new T.Mesh(new T.SphereGeometry(1,30,18),new T.ShaderMaterial({
     uniforms:{
       clouds:{value:clouds}, noiseMap:{value:noise},
-      seconds:{value:0}, evening:{value:0}
+      seconds:{value:0}, evening:{value:0}, overcast:{value:0}
     },
     vertexShader:`
       varying vec3 direction;
@@ -91,7 +91,7 @@ function makeSky(T,rand) {
     fragmentShader:`
       varying vec3 direction;
       uniform sampler2D clouds,noiseMap;
-      uniform float seconds,evening;
+      uniform float seconds,evening,overcast;
       vec2 gust(vec2 uv) {return texture2D(noiseMap,uv).rg-.5;}
       void main() {
         vec3 d=normalize(direction);
@@ -119,6 +119,16 @@ function makeSky(T,rand) {
         }
         sky=mix(sky,shine,.56*exp(-r*r*268.));
         sky=mix(sky,vec3(1.,1.,.972),1.-smoothstep(.019,.023,r));
+        if(overcast>.001){
+          // A continuous stratus ceiling. Project into the sky plane so the
+          // cloud texture stays seamless when looking straight up or around.
+          vec2 q=d.xz/max(.14,d.y+.12)*.017+seconds*vec2(.00089,-.00034);
+          vec2 wind=gust(q*.61)*.019;
+          float value=.077*gust(q+wind).x+.041*gust(q*3.37+wind).y+.013*gust(q*12.).x;
+          vec3 cloud=mix(vec3(.784,.823,.852),vec3(.868,.88,.906),smoothstep(.01,.6,h));
+          cloud+=value*smoothstep(.039,.34,h)+.081*exp(-r*r*2.86);
+          sky=mix(sky,cloud,overcast);
+        }
         // Palette constants above are sRGB. Convert before Three's output transform.
         gl_FragColor=vec4(pow(max((sky+.055)/1.055,vec3(0.)),vec3(2.4)),1.);
         #include <colorspace_fragment>
@@ -231,10 +241,11 @@ export function ambience(THREE,scene,camera) {
   const sky=makeSky(THREE,rand);
   const fly=birds(THREE,scene,rand), fall=petals(THREE,scene,camera,rand);
   scene.add(sky);
-  function update(time,dt,evening=0) {
+  function update(time,dt,evening=0,overcast=0) {
     sky.position.copy(camera.position);
     sky.material.uniforms.seconds.value=time;
     sky.material.uniforms.evening.value=clamp(evening);
+    sky.material.uniforms.overcast.value=clamp(overcast);
     fly(time);
     fall(time);
   }

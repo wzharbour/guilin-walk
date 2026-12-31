@@ -72,7 +72,43 @@ const lanes = [
   // The deck, sports lawn and pollarded avenue.
   [-54.539,-90.4,-54.539,-101.44,.086,1.172,.384,'phone'],
   [-308.524,-49.8,-308.524,-63,.079,1.273,.18],
-  [-280,-72.5,-319,-72.5,.079,1.269,.52,'case']
+  [-280,-72.5,-319,-72.5,.079,1.269,.52,'case'],
+  // Street-side paths, the bridge, the lab forecourt and the dormitory.
+  [-12.963,-498.2,-12.963,-480.673,0.152,1.32,0.7],
+  [-12.216,-359,-12.216,-397,0.15,1.26,0.4],
+  [12.48,-424,12.48,-353,0.15,1.52,0.46],
+  [12.429,-346,12.429,-310,0.15,1.23,0.8],
+  [39.761,-488.834,14.128,-488.834,0.13,1.43,0.41,'case'],
+  [-33.832,-488.922,-17.183,-488.922,0.068,1.11,0.83],
+  [-33.751,-84.998,-42.531,-84.62,0.076,1.54,0.79,'case'],
+  [-119.551,-133.34,-130.6,-133.34,0.125,1.375,0.42],
+  [-152.64,-155.25,-152.64,-177,0.088,1.226,0.45,'case'],
+  [-151.498,-177.25,-151.498,-155.13,0.088,1.257,0.377],
+  [-125,-153.735,-176,-153.735,0.149,1.15,0.27],
+  [-212,-127.905,-249,-127.905,0.147,1.31,0.32],
+  [-221.36,-135.67,-257.62,-135.67,0.147,1.357,0.67],
+  [-369.053,-50.234,-369.053,-30.611,0.077,1.37,0.622,'case'],
+  [-371.7,-29.526,-371.7,-52.41,0.077,1.43,0.37],
+  [-370.12,4.23,-370.12,-15.291,0.105,1.203,0.571],
+  [-371.255,-11.06,-371.255,6.07,0.105,1.45,0.41,'phone'],
+  // Morning walks in the two gardens. Paired lines are offset to let
+  // people pass. No one turns across a railing or the entrance to a climb.
+  [-79.3,-427,-79.3,-493,.043,1.242,.49],
+  [-80.83,-495,-80.83,-421,.043,1.333,.33,'phone'],
+  [-136.67,-551,-136.67,-574,.1075,1.133,.66],
+  [-106,-581,-81,-582,.043,1.308,.4],
+  [-141,-510,-127,-498,.043,1.207,.708],
+  [-77.9,-551,-77.9,-572,.043,1.186,.26],
+  [-89,-521.3,-106,-531.9,.043,1.444,.42],
+  [92,-211,92,-231,.043,1.327,.452],
+  [142,-305.66,168,-309,.043,1.241,.532],
+  [188,-373.45,180,-379,.043,1.063,.39],
+  [115,-335,130,-338.9,.043,1.11,.32,'phone'],
+  [269.5,-253.9,281,-258.47,.043,1.274,.66],
+  [305,-380,339,-382,.043,1.685,.35],
+  [354,-337,370.7,-335.2,.043,1.482,.34],
+  [342,-270,375,-269.3,.043,1.327,.42],
+  [463,-223,488,-222,.043,1.185,.627]
 ];
 
 const clamp = v => Math.min(1,Math.max(0,v));
@@ -114,6 +150,9 @@ function advance(r,dt,p) {
   r.z=r.z0+r.uz*(back?r.length-s:s);
   if(r.z>-89&&r.z<-79&&r.x>-19&&r.x<35) {
     r.y=r.x>=19&&r.x<=34 ? .104 : Math.abs(r.x)<=10.5 ? .079 : .032;
+  }else if(r.bridge){
+    const [d,h]=r.bridge,v=s-r.length*.5;
+    r.y=.079+h*(1-4*v*v/(d*d));
   }else r.y=r.surface;
   r.speed=hold?0:r.pace*clamp(Math.min(t,left)/ramp);
   const close=hold&&d2<21, idle=Math.max(0,t-r.travel);
@@ -214,11 +253,16 @@ function runner(r,dt){
   r.speed=r.pace;r.nod=.019*Math.sin(r.distance*3)
 }
 export function walkers(world,data) {
-  const routes=lanes.filter(l=>clear(l,data)).map(([x,z,u,v,y,pace,start,prop],i)=>{
+  const bridges=(data.bridges||[]).map(([x,z,w,d,a,h],i)=>{
+    const dx=(d*.5-1)*Math.sin(a),dz=(d*.5-1)*Math.cos(a);
+    const u=Math.min(w*.19,.6)*Math.cos(a),v=-Math.min(w*.19,.6)*Math.sin(a);
+    return [x-dx+u,z-dz+v,x+dx+u,z+dz+v,.079,1.09+.074*i,.62,'',[d,h]]
+  });
+  const routes=lanes.concat(bridges).filter(l=>clear(l,data)).map(([x,z,u,v,y,pace,start,prop,bridge],i)=>{
     const length=Math.hypot(u-x,v-z);
     const heading=Math.atan2(x-u,z-v);
     const travel=length/pace+ramp;
-    return {x0:x,z0:z,x:x+(u-x)*start,z:z+(v-z)*start,y,surface:y,
+    return {x0:x,z0:z,x:x+(u-x)*start,z:z+(v-z)*start,y,surface:y,bridge,
       length,pace,heading,dir:heading,travel,period:travel+1.9+i%4*.37,
       ux:(u-x)/length,uz:(v-z)/length,t:travel*start,air:0,greeting:0,
       clock:0,prop,greeted:false,preferred:i%4,index:i,actor:null};
@@ -242,7 +286,7 @@ export function walkers(world,data) {
     }
   }
   const pool=[0xb53d39,0x345891,0x84618c,0x496456,0xc47a38,0x347d7d].map((color,i)=>{
-    const a=world.actor(color);
+    const a=world.actor(color,[1,0,3,2,1,0][i]);
     a.root.scale.setScalar([.953,1.025,.985,1.034,.967,1.006][i]);
     // World shadows are cached. Use only the moving contact shadow for walkers.
     a.root.traverse(mesh=>{mesh.castShadow=false});

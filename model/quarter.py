@@ -3,7 +3,7 @@ See modelling notes for the difference between footprint, school schematic and d
 facultyZone='18 · 教苑、文科与老琴房'
 lifeZone='19 · 学生公寓及服务设施'
 residences={788:'西一',794:'西四',795:'西五',793:'西六',764:'西八',763:'西九',762:'西十',789:'西十一',790:'西十二',791:'西十三',792:'西十四',641:'东二',651:'东三',650:'东四',649:'东五',643:'东七',642:'东八',648:'东九'}
-buildingNames={713:'西部事务办公室',715:'球类馆',735:'第二教学大楼',761:'博文楼 · 西七',727:'化学实验楼',765:'羽毛球馆',640:'第三教学大楼',652:'美术学院',653:'教苑楼',719:'商学院',720:'数学楼 · 数理学院',726:'对外汉语学院',738:'体育化学楼',752:'徐汇图书馆',754:'老图书馆',757:'学思苑',779:'西二、西三学生公寓',701:'文科实验楼',644:'东部礼堂 · 音乐学院',646:'琴房 · 小红楼',755:'美术学院设计楼',756:'校医院',659:'第四教学大楼',692:'南大楼',697:'北大楼',706:'综合办公楼',681:'原东一学生宿舍',700:'文科实验楼北翼',**{k:s+'学生公寓' for k,s in residences.items()}}
+buildingNames={713:'西部事务办公室',715:'球类馆',735:'第二教学大楼',761:'博文楼 · 西七',718:'三号楼',727:'化学楼',765:'羽毛球馆',640:'第三教学大楼',652:'美术学院',653:'教苑楼',719:'商学院',720:'数学楼 · 数理学院',726:'对外汉语学院',738:'体育化学楼',752:'徐汇图书馆',754:'老图书馆',757:'学思园',779:'西二、西三学生公寓',701:'文科实验楼',644:'东部礼堂 · 音乐学院',646:'琴房 · 小红楼',755:'美术学院设计楼',756:'校医院',659:'第四教学大楼',692:'南大楼',697:'北大楼',706:'综合办公楼',681:'原东一学生宿舍',700:'文科实验楼北翼',**{k:s+'学生公寓' for k,s in residences.items()}}
 paint={735:'#b55d45',738:'#aa5844',752:'#b39576',754:'#c18666',757:'#b47b5e',755:'#b36148',659:'#cbbfa7',692:'#a95743',697:'#9f503c',681:'#bd7359',706:'#c5ad97',726:'#b05b41',700:'#a46247'}
 def simpleRoof(f,w,d,y,rise=2.35,c='#515858',eaves=.71):
     a=w/2+eaves;b=d/2+eaves;lo=y+.15;top=lo+rise;l=max(.2,a-.83*b)
@@ -91,7 +91,7 @@ def business(r):
     q=Front(-54.69,-115.41,.012)
     floorBlock(q,37.05,18.13,4,3.84,'#ad5843','商学院  A 座',period=True,flatTop=True)
     t=Front(-80.38,-110.08,.012)
-    floorBlock(t,16.01,18.6,2,4.681,'#b85f46','商学院  B 座',period=True,flatTop=True,big=True)
+    floorBlock(t,16.01,18.6,4,3.437,'#ae553d','商学院  B 座',period=True,flatTop=True,big=True)
     q=frame(q,0,9.065)
     for i in [-1,1]:
         for k in range(2):rainPipe(*pos2(q,i*(13.84+3.95*k),.323),15.53)
@@ -363,7 +363,7 @@ def pairedDorm(r):
         floorBlock(f,49.42,12.61,6,3.098,'#d4a781',label+'学生公寓',face=2 if j==0 else 0,flatTop=True)
         data['dorms'].append([f.x,f.z,label+'学生公寓'])
     box('#c4b89f',-368.2,8.63,64.753,10.4,17.26,18);hit(-368.2,64.753,10.4,18,17.26)
-customBuildings={706:skylineTower,719:business,720:mathHall,701:humanities,640:thirdHall,644:oldMusic,646:pianoCourt,652:fineArts,653:education,779:pairedDorm}
+customBuildings={718:threeHall,726:iccsHall,727:chemistry,706:skylineTower,719:business,720:mathHall,701:humanities,640:thirdHall,644:oldMusic,646:pianoCourt,652:fineArts,653:education,779:pairedDorm}
 def eastLenses():
     lens('eastArrival','桂林路 · 东部入口',(-13.76,1.636,-85.4),(32,4.84,-85),'隔着斑马线看东部入口，入校后经过河埠与林荫道')
     lens('eastPath','东部 · 梧桐长街',(42.75,1.636,-83),(101,2.94,-85.88),'沿着梧桐和香樟向东，礼堂就在前方')

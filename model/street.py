@@ -334,45 +334,186 @@ def touringCoach():
             for k in range(5):b(_silver,.451*j,3.677,z,.76,.023,.033,k*_pi/5)
 
 
+def _roadShell(a,layers,arches=None):
+    """Round the four corners of each height contour. Keep the tyres inside
+    continuous wheel wells and the rocker panels below the door seam."""
+    last=None
+    for y,x,nose,tail,rx,rz,c in layers:
+        pts=[]
+        for u,v,angle in ((-x+rx,nose+rz,2),(x-rx,nose+rz,3),(x-rx,tail-rz,0),(-x+rx,tail-rz,1)):
+            for i in range(5):
+                theta=(angle+i*.25)*_pi*.5
+                pts.append((u+rx*_co(theta),y,v+rz*_si(theta)))
+        if not last:
+            if arches:a.poly(c,*pts)
+        else:
+            for i in range(20):
+                j=(i+1)%20
+                if i in (9,19) and arches:
+                    # Use the same wheel profile for both the side openings
+                    # and the folded lip that follows each wheel.
+                    def cuts(loop):
+                        x,h,_=loop[i]
+                        z0,z1=sorted([loop[i][2],loop[j][2]])
+                        gap=arches(h)
+                        return [(x,h,v) for v in (z0,-1.447-gap,-1.447+gap,1.413-gap,1.413+gap,z1)]
+                    hi,lo=cuts(pts),cuts(last)
+                    for k in (0,2,4):
+                        rect=(hi[k],hi[k+1],lo[k+1],lo[k])
+                        a.poly(c,*(rect if i==9 else rect[::-1]))
+                else:a.poly(c,pts[i],pts[j],last[j],last[i])
+        last=pts
+    if not arches:a.poly(c,*reversed(last))
+
+def _alloyWheel(a,s,z,style):
+    # The rolling web instance carries the same tyre axes and radius as the
+    # static asset. Its extra rotating face sits just outside the rim.
+    k=24
+    def circle(x,r):
+        return [(x*s,.327+r*_si(_tau*i/k),z+r*_co(_tau*i/k)) for i in range(k)]
+    ring=circle(.732,.297)
+    a.poly('#1e2329',*ring)
+    for u,r,c in [(.757,.326,'#171d20'),(.927,.327,'#23262a'),(.953,.316,'#202226'),(.965,.286,'#16191d'),(.968,.24,'#191e24'),(.972,.225,'#aeb6b9'),(.975,.211,'#90999f')]:
+        nxt=circle(u,r)
+        a.band(c,ring,nxt)
+        ring=nxt
+    a.poly('#30363d',*ring)
+    a.disk('#4c5255',s*.977,.327,z,.166,.008,18)
+    a.disk('#242c30',s*.982,.327,z,.101,.006,12)
+    for j in range(style):
+        theta=j*_tau/style
+        def arm(r,t):return (.989*s,.327+r*_si(theta+t),z+r*_co(theta+t))
+        a.poly('#c3cdcb',arm(.047,-.32),arm(.2,-.028),arm(.216,.092),arm(.161,.099),arm(.078,.088))
+        a.poly('#8e9a9e',arm(.066,.057),arm(.215,.121),arm(.208,.177),arm(.075,.235))
+    a.disk('#c5ccca',s*.991,.327,z,.063,.012,14)
+    a.disk('#374248',s*.999,.327,z,.04,.009,12)
+
 def car(x,z,side=1,seed=0,y=.045,collide=True):
-    """Modern sedan with sloping glass, door gaps, recessed wheels and mirrors."""
+    """Guilin Road saloons, two-tone taxis and electric crossovers.
+    Original unbranded bodywork. All vehicles fit the existing lane envelopes.
+    """
     a=_StreetItem(x,z,side,y)
-    b,l,t=a.b,a.l,a.sign
-    c=_StreetRng(seed).choice(('#dfe2db','#728590','#7d3235','#d0d4d7','#354752','#adb6bc','#f5f1e7'))
-    _motorBody(a,[(.153,.788,-2.153,2.224,.119,.094,_rubber),
-                  (.279,.886,-2.305,2.301,.161,.19,_tar),
-                  (.544,.917,-2.315,2.294,.172,.206,c),
-                  (.716,.906,-2.164,2.241,.207,.235,c),
-                  (.83,.891,-1.217,1.914,.159,.219,c),
-                  (.917,.856,-1.044,1.749,.126,.179,c),
-                  (.954,.851,-1.039,1.731,.115,.175,_frame),
-                  (1.371,.722,-.319,1.048,.107,.134,_pane),
-                  (1.413,.687,-.277,.978,.119,.122,c),
-                  (1.449,.587,-.164,.868,.105,.112,c)])
-    b(_night,0,.407,-2.33,.837,.23,.021)
-    for h in (.352,.404,.456):b(_silver,0,h,-2.347,.746,.015,.015)
-    for i in [-1,1]:
-        b(_tar,i*.555,.606,-2.278,.369,.119,.047)
-        b(_white,i*.569,.61,-2.304,.319,.066,.012)
-        b(_led,i*.718,.61,-2.312,.035,.07,.017)
-        b(_red,i*.495,.681,2.258,.418,.084,.079)
-        b('#f69b42',i*.711,.681,2.255,.082,.078,.051)
-        b(_rim,i*.676,.307,-2.314,.079,.06,.026)
-        b(_frame,i*.915,.412,0,.044,.022,2.3)
-        for v in [-1.447,1.413]:
-            a.disk(_tar,i*.917,.314,v,.381,.026,12)
-            _motorTyre(a,.839*i,v,.327,.211)
-        for u,v in ((-.902,-.221),(.186,.186),(1.562,.901)):
-            l(_tar,(i*.858,.948,u),(i*.714,1.416,v),.029,5)
-        b(_frame,i*.917,.589,.186,.019,.488,.012)
-        for v in (-.043,1.02):b(_rim,i*.912,.762,v,.053,.043,.19)
-        l(_frame,(i*.79,.977,-.723),(i*1.012,1.046,-.695),.035,5)
-        b(c,i*1.016,1.05,-.69,.16,.107,.181)
-        b(_silver,i*1.016,1.05,-.595,.14,.087,.019)
-    b(_pane,0,1.451,.282,1.05,.009,.741)
-    for zz in (-2.361,2.32):
-        b('#559e98' if seed%3 else '#1c5b96',0,.422,zz,.38,.116,.022)
-    if collide:a.hit(0,0,1.904,4.707,1.56)
+    b,l,p=a.b,a.l,a.poly
+    taxi=seed in (21,10)
+    suv=seed in (2,5,14,6,8,10,21)
+    paints={0:'#e5e4da',1:'#a0adb4',2:'#282f3e',3:'#e1e4e5',5:'#ebece7',6:'#9ca6ad',7:'#dae0dd',8:'#475a64',10:'#36a9b0',13:'#763438',14:'#26323c',21:'#39adb7'}
+    c=paints.get(seed,'#607478')
+    roof='#e3e7e5' if taxi else '#293440' if suv else c
+    frame='#192329'
+    trim='#747d83' if suv else '#b5bdbc'
+    coat='#485158' if suv else c
+    cap=1.626 if suv else 1.459
+    axle=(-1.447,1.413)
+    def well(h):
+        return max(0,.371**2-max(h-.327,0)**2)**.5
+    sill=.955 if suv else .924
+    levels=[
+        (.141,.824,-2.186,2.171,.175,.238,'#182027'),
+        (.198,.882,-2.29,2.249,.201,.248,_rubber),
+        (.228,.898,-2.306,2.26,.207,.237,coat),
+        (.294,.906,-2.31,2.278,.204,.229,'#333e44' if suv else c),
+        (.403,.922,-2.326,2.295,.217,.29,c),
+        (.536,.93,-2.326,2.299,.238,.311,c),
+        (.615,.933,-2.293,2.283,.233,.343,c),
+        (.659,.934,-2.275,2.272,.232,.381,c),
+        (.684,.935,-2.264,2.269,.23,.401,c),
+        (.698,.936,-2.25,2.264,.225,.41,c)]
+    # Round the top of each wheel opening and clamp its last sample to zero.
+    _roadShell(a,levels,well)
+    top=levels[-1]
+    _roadShell(a,[top,(.736,.934,-2.182,2.254,.245,.434,c),
+        (.77,.926,-2.093,2.216,.233,.385,c),
+        (.836,.918,-1.826,2.189,.217,.384,c),
+        (sill-.051,.896,-1.476,2.112 if suv else 1.956,.195,.285,'#deded8' if taxi else c),
+        (sill,.882,-1.247,2.018 if suv else 1.766,.185,.237,c)])
+    # Tinted windows, raked windscreen, rear quarter glass and painted roof.
+    rear=1.97 if suv else 1.691
+    front=-.431 if suv else -.343
+    back=1.594 if suv else .871
+    glass=[(sill,.874,-1.19,rear,.16,.198,frame),
+           (sill+.026,.868,-1.164,rear-.029,.156,.186,trim),
+           (sill+.055,.864,-1.133,rear-.06,.151,.181,frame),
+           (cap-.153,.766,front-.14,back+.09,.147,.162,'#2c434e'),
+           (cap-.097,.748,front-.047,back+.038,.15,.183,'#364d59'),
+           (cap-.065,.729,front,back,.151,.18,frame),
+           (cap-.04,.692,front+.057,back-.061,.154,.193,roof),
+           (cap-.016,.62,front+.116,back-.126,.162,.188,roof),
+           (cap,.5,front+.215,back-.241,.137,.141,roof)]
+    _roadShell(a,glass)
+    if not taxi:
+        b('#25343e',0,cap+.004,.532 if suv else .246,.967,.009,1.327 if suv else .589)
+    else:
+        b('#1b434b',0,cap+.029,-.032,.538,.051,.212)
+        b('#eeeee4',0,cap+.102,-.032,.504,.099,.181)
+        for s in (-1,1):
+            b('#269da3',0,cap+.093,-.031+.093*s,.313,.034,.014)
+    if suv:
+        b(roof,0,cap-.069,1.558,1.378,.062,.278)
+        b('#e23b31',0,cap-.075,1.698,.737,.029,.019)
+        b('#293238',0,sill+.085,rear-.024,.737,.032,.029)
+    # Narrow lamps, framed grille, reflectors, blue or green fleet plates.
+    b('#263039',0,.388,-2.338,1.246,.201,.031)
+    for j in range(4):b('#51595a',0,.317+.043*j,-2.355,1.204,.013,.013)
+    b('#242e34',0,.664,-2.282,1.323,.083,.018)
+    b('#e1e6dc',0,.677,-2.294,1.323,.022,.012)
+    b('#313c41',0,.686,2.271,1.351,.11,.024)
+    b('#ce2427',0,.695,2.291,1.34,.035,.019)
+    b('#b4bcc0',0,.787,2.224,.093,.033,.021)
+    b('#273036',0,.429,2.302,.534,.201,.016)
+    b('#2e373d',0,.226,2.267,1.348,.151,.029)
+    b('#95a3a5',0,.211,2.288,1.191,.023,.031)
+    for s in (-1,1):
+        p('#bd2631',(.325*s,.658,2.295),(.695*s,.655,2.278),(.731*s,.723,2.256),(.336*s,.724,2.279))
+        lamps=[(.66,2.288),(.754,2.273),(.855,2.196),(.913,2.089),(.945,1.868),(.943,1.724)]
+        for j,((u,v),(u1,v1)) in enumerate(zip(lamps,lamps[1:])):
+            p('#c63931' if j<3 else '#b11e28',(u*s,.65+j*.012,v),(u1*s,.662+j*.012,v1),(u1*s,.743,v1-.022),(u*s,.743,v-.022))
+        p('#e9f3f6',(.855*s,.67,-2.176),(.934*s,.722,-2.002),(.936*s,.737,-1.848),(.932*s,.761,-2.009),(.841*s,.73,-2.155))
+        b('#ee5240',s*.528,.698,2.3,.342,.039,.016)
+        b('#ae1f2b',s*.69,.361,2.283,.174,.034,.028)
+        p('#e8f4f8',(.378*s,.65,-2.304),(.649*s,.646,-2.304),(.883*s,.686,-2.145),(.882*s,.732,-2.124),(.653*s,.699,-2.27),(.379*s,.693,-2.279))
+        b('#e6f5ff',s*.528,.672,-2.311,.321,.036,.017)
+        b('#202832',s*.687,.442,-2.317,.094,.193,.031)
+        b('#e8f4f6',s*.686,.491,-2.336,.059,.045,.012)
+        b('#cdd1ca',s*.899,.253,.006,.018,.016,2.094)
+        for at in axle:
+            # Rolled lip sweeps down vertically at the bottom of the opening.
+            def rim(r,u):
+                q=[(s*u,.327+r*_si(i*_pi/14),at+r*_co(i*_pi/14)) for i in range(15)]
+                return [(s*(u-.016),.175,at+r)]+q+[(s*(u-.016),.175,at-r)]
+            # A recessed wheel-well liner occludes the underside and the
+            # opposite doors when seen from very close to the pavement.
+            a.disk('#181d22',s*.944,.329,at,.364,.009,28)
+            a.band('#22282c',rim(.362,.958),rim(.36,.743),False)
+            a.band('#222b30',rim(.364,.957),rim(.388,.96),False)
+            a.band('#38424a' if suv else c,rim(.388,.96),rim(.403,.936),False)
+            _alloyWheel(a,s,at,7 if suv else 5)
+        # Pillars are flush with side glazing instead of protruding bars.
+        for u,v,r in [(-.978,front+.152,.039),(.141,.203,.052),(1.027,.911,.032)]:
+            p(frame,(s*.868,sill+.039,u-r),(s*.868,sill+.039,u+r),(s*.754,cap-.085,v+r),(s*.754,cap-.085,v-r))
+        if suv:
+            p('#16212a',(s*.866,sill+.039,1.542),(s*.866,sill+.039,1.734),(s*.754,cap-.081,1.432),(s*.754,cap-.081,1.338))
+            l('#b7c0c3',(s*.596,cap+.024,-.29),(s*.596,cap+.024,1.401),.021,5)
+            for z0 in (-.264,1.363):b('#505c61',s*.598,cap-.009,z0,.056,.077,.107)
+        for q in (-.997,.141,1.029):
+            seam=[(.241,.905),(.294,.911),(.403,.927),(.536,.935),(.615,.938),(.698,.941),(.736,.939),(.77,.931),(.836,.923),(sill-.051,.901),(sill,.888)]
+            for (h1,u1),(h2,u2) in zip(seam,seam[1:]):
+                if q>1 and h1<.698:continue
+                p('#39454a',(s*u1,h1,q-.004),(s*u1,h1,q+.004),(s*u2,h2,q+.004),(s*u2,h2,q-.004))
+        for v in (-.062,.849):
+            b(frame,s*.923,.829,v,.022,.034,.177)
+            b(trim,s*.936,.832,v,.019,.018,.152)
+        l('#2c373b',(s*.846,sill+.034,-.871),(s*.991,sill+.1,-.845),.034,5)
+        b('#252e36',s*1.021,sill+.094,-.857,.181,.073,.152)
+        b(c,s*1.026,sill+.13,-.87,.18,.059,.119)
+        b('#a4bec4',s*1.025,sill+.115,-.777,.142,.055,.012)
+        if taxi:
+            p('#c4503b',(s*.935,.454,-.764),(s*.935,.454,-.15),(s*.946,.68,-.15),(s*.946,.68,-.764))
+            for i in range(4):b('#f8ddc2',s*.95,.569,-.62+i*.117,.012,.08,.067)
+    for zz in (-2.371,2.324):
+        b('#5abd9d' if suv else '#245789',0,.428,zz,.414,.131,.023)
+        for j in range(6):
+            b('#215163' if suv else '#ecf2e5',-.148+j*.059,.427,zz+(.014 if zz>0 else -.014),.026,.031+.032*(j%3==0),.012)
+    if collide:a.hit(0,0,1.904,4.707,cap+.058)
 
 def _bicycle(x,z,s,y,rng):
     a=_StreetItem(x,z,s,y)

@@ -66,12 +66,16 @@ export function joinRoom(p,state,world,toast){
    if(!net.peers.has(r.id)){
      const tag=document.createElement('span');tag.className='peerTag';$('labels').append(tag);
      const color=Number.isInteger(r.color)?r.color:0xa84136;
-     const avatar=world.actor(color);
-     net.peers.set(r.id,{avatar,tag,color,x:r.x,y:r.y,z:r.z,dir:r.yaw});
+     const look=(r.look|0)&3,avatar=world.actor(color,look);
+     net.peers.set(r.id,{avatar,tag,color,look,x:r.x,y:r.y,z:r.z,dir:r.yaw});
      if(state.active&&!state.panel&&!state.photoFov&&!net.online)toast(r.name+' 加入了校园');
      status();
    }
    const visit=net.peers.get(r.id),prev=visit.next;
+   const style=(r.look|0)&3,tint=Number.isInteger(r.color)?r.color:visit.color;
+   if(style!==visit.look||tint!==visit.color){
+     visit.avatar.remove();visit.look=style;visit.color=tint;visit.avatar=world.actor(tint,style)
+   }
    if(net.online&&prev?.stamp!==r.stamp){
      const sec=prev?(r.stamp-prev.stamp)*.001:0;
      visit.dx=visit.dz=0;visit.changed=performance.now();
@@ -84,7 +88,8 @@ export function joinRoom(p,state,world,toast){
  function transmitPosition(){
    if(net.online){cloud?.send();return}
    if(!state.active||!net.ready)return;
-   transmit({type:'state',x:p.x,y:p.y,z:p.z,yaw:p.dir,speed:p.speed,name:p.name,color:p.color,action:p.wave>0?'wave':p.air>.05?'jump':'',
+   transmit({type:'state',x:p.x,y:p.y,z:p.z,yaw:p.dir,speed:p.speed,name:p.name,color:p.color,look:p.look,action:p.climbing?'climb':p.gliding?'glide':p.falling?'fall':p.dash>.24?'dash':p.wave>0?'wave':p.air>.05?'jump':'',
+     ...(p.climbing?{grip:p.gripPhase,pull:p.pulling}:{}),
      mode:p.mode||'',bike:p.bike,tray:p.tray,flying:!!p.flying,
      ...(p.flying?{wings:p.wings,flare:p.flare,bank:p.bank,glideSpeed:p.glideSpeed}:{}),kick:p.kick,swing:p.swing,tap:p.tap,hand:p.hand,match:net.match});
  }
@@ -197,6 +202,12 @@ export function joinRoom(p,state,world,toast){
      q.x+=(r.x+(q.dx||0)*ahead-q.x)*t;q.z+=(r.z+(q.dz||0)*ahead-q.z)*t;q.y+=(r.y-q.y)*t;
      q.dir+=Math.atan2(Math.sin(r.yaw-q.dir),Math.cos(r.yaw-q.dir))*t;
      q.air=r.action==='jump'?Math.max(.08,q.y-.04):0;q.wave=+(r.action==='wave');q.speed=r.speed;
+     q.gliding=r.flying&&r.action==='glide';q.falling=r.flying&&r.action==='fall';
+     q.climbing=!r.mode&&!r.flying&&r.action==='climb';
+     q.gripPhase=(q.gripPhase||0)+((r.grip||0)-(q.gripPhase||0))*t;
+     q.pulling=q.climbing?r.pull||0:0;
+     q.spread=(q.spread||0)*(1-t)+Number(!!q.gliding)*t;
+     q.dash=(q.dash||0)*(1-t)+Number(r.action==='dash')*t;
      const wings=r.flying?(r.wings??1):0;
      const landed=q.flying&&!r.flying&&Math.abs(r.y-q.y)<2.1;
      q.settle=landed?.31:Math.max(0,(q.settle||0)-dt);
@@ -209,7 +220,7 @@ export function joinRoom(p,state,world,toast){
      const d=Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z),visible=state.active&&d>.44&&d<(net.peers.size>14?84:144)&&!(atKeys&&state.pianoCam);
      q.avatar.pose(q,dt,visible);
      if(visible&&d<49&&!atKeys&&!state.clean&&!state.panel&&world.projectPeer(q,q.x,q.y+(q.seated?1.82:2.15),q.z)){
-       q.caption=(q.wave?'挥手 · ':r.mode==='bike'?'骑行 · ':r.mode==='meal'?'用餐 · ':r.mode==='desk'?'自习 · ':q.seated?'琴声 · ':q.flying?'飞行 · ':'')+r.name;
+       q.caption=(q.climbing?'攀爬 · ':q.gliding?'滑翔 · ':q.falling?'下落 · ':q.wave?'挥手 · ':r.mode==='bike'?'骑行 · ':r.mode==='meal'?'用餐 · ':r.mode==='desk'?'自习 · ':q.seated?'琴声 · ':q.flying?'飞行 · ':'')+r.name;
        q.rank=d-(q.wave?80:0)-(q.tag.hidden?0:.8);
        tags.push(q)
      }else if(!q.tag.hidden)q.tag.hidden=true;

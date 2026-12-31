@@ -140,8 +140,9 @@ function receive(client, text) {
     const unit=k=>Number.isFinite(msg[k])?Math.max(0,Math.min(msg[k],1)):0;
     client.state = {id:client.id,seat:client.seat,x,y,z,yaw,speed:Math.max(0,Math.min(speed,70)),
       tray:(!mode||mode==='meal')&&Number.isInteger(msg.tray)&&msg.tray>0&&msg.tray<=9?msg.tray:0,
-      bike:mode==='bike'&&Number.isInteger(msg.bike)&&msg.bike>=0&&msg.bike<10?msg.bike:null,name:clean(name,16)||'同学',color:tint,action:clean(action,24),mode,match,
+      bike:mode==='bike'&&Number.isInteger(msg.bike)&&msg.bike>=0&&msg.bike<10?msg.bike:null,name:clean(name,16)||'同学',color:tint,look:Number.isInteger(msg.look)&&msg.look>=0&&msg.look<4?msg.look:0,action:clean(action,24),mode,match,
       flying:!mode&&!!msg.flying,
+      ...(!mode&&!msg.flying&&action==='climb'?{grip:Number.isFinite(msg.grip)?Math.max(-512,Math.min(512,msg.grip)):0,pull:unit('pull')}:{}),
       ...(!mode&&msg.flying?{wings:msg.wings==null?1:unit('wings'),flare:unit('flare'),
         bank:Number.isFinite(msg.bank)?Math.max(-.34,Math.min(msg.bank,.34)):0,
         glideSpeed:Number.isFinite(msg.glideSpeed)?Math.max(0,Math.min(msg.glideSpeed,54)):speed}:{}),

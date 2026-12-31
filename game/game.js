@@ -1,5 +1,7 @@
 import {qrMatrix} from './vendor/qr.js';
 import { makeWorld } from './world.js';
+import { streetscapes } from './winter-covers.js';
+import { covers } from './garden-covers.js';
 import { makeMap } from './map.js';
 import { steps, distance } from './motion.js';
 import { campusChat } from './chat.js';
@@ -17,8 +19,9 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const colors=[0x14675f,0xb74636,0x3266a3,0xce812a,0x745590];
 const store={get(k,f){try{return JSON.parse(localStorage.getItem('xuhui2.'+k))??f}catch{return f}},
  set(k,v){try{localStorage.setItem('xuhui2.'+k,JSON.stringify(v))}catch{}}};
-const state={mode:'',stick:null,active:false,panel:'',fp:false,redraw:true,boost:0,dusk:false,show:false,low:false,clean:false};
-const p={name:store.get('name',''),color:store.get('color',colors[0])};
+const state={mode:'',stick:null,active:false,panel:'',fp:false,redraw:true,boost:0,dusk:false,cloudy:false,show:false,low:false,clean:false};
+const p={name:store.get('name',''),look:(store.get('look',0)|0)&3,color:store.get('color',colors[0])};
+if(!colors.includes(p.color))p.color=colors[0];
 const held=new Set();
 const sounds=foley();
 state.sound=store.get('sound',true);
@@ -66,12 +69,13 @@ const westFrames=[
 let activeFrame=null,entryFrame=null;
 const streetRoute=['gateBridge','canal','guilinStreet','streetBus','financeFront','newGate','postgate','turnstile','safetyCourt','finance','schoolDeck','bannerWalk','international','whiteHouse','campusScreen','lawnWalk','redWalk','meet','statue','motto','adminTower','westOffice','westFork','rostrum','westCorner','fieldClock','planeClock','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','xuesiGate','dormLane','camphorCourt','xiangPorch','sarah','serviceLane','plumDining','dormBalcony','yellowBox','chefWall','netLane'];
 const movieRoute=['eastArrival','eastPath','auditorium','musicCourt','redPorch','bridgeLight','shoreTree','thirdGlass','newGate','xuesi','runningLane','archiveDoor'];
-const chosenRoute=()=>streetMode?streetRoute:movieMode?movieRoute:route;
+let parkMode=false,winterMode=false,gardenSeen=new Set();
+const chosenRoute=()=>winterMode?data.winterStops:parkMode?data.parkStops:streetMode?streetRoute:movieMode?movieRoute:route;
 const currentWalk=()=>streetMode?'street':movieMode;
 // Invitations contain only a stable, named place in the game. Never encode
 // an individual, a live position, credentials or a private session key.
 const gathering=['gate','eastgate','shops','coffee64','streetwalk','cycles','xiangWest','taoli','ziwei','unesco','westgate','dormW7','ball','shuttle','piano','class216'];
-const canInvite=k=>!!k&&Object.hasOwn(sites,k)&&(route.includes(k)||gathering.includes(k)||streetRoute.includes(k)||sites[k].category==='商铺');
+const canInvite=k=>!!k&&Object.hasOwn(sites,k)&&(route.includes(k)||gathering.includes(k)||streetRoute.includes(k)||!!sites[k].park||!!sites[k].winter||sites[k].category==='商铺');
 let life,desks,playground,touch,data,world,control,net,actor,paintMap,walk,selected,sites;
 let stamps,target,action,drag=false,timeout,nextMap=0,time=0,race=null,marks=[],near,locationName='一教南侧';
 const toast=(s,ms=2800)=>{clearTimeout(timeout);$('toast').textContent=s;$('toast').hidden=false;timeout=setTimeout(()=>$('toast').hidden=true,ms)};
@@ -99,6 +103,15 @@ async function init(){
      search:(trades[f.kind]||'')+' '+f.item+' '+f.kind,description:'桂林路西侧，走到店内柜台或在门前按 E，收集「'+f.item+'」。'})
  }
  sites=Object.fromEntries([...data.sites,...data.pois].map(s=>[s.id,s]));
+ data.parkStops??=[];data.winterStops??=[];
+ for(const id of data.winterStops){
+   const site=sites[id];site.search=[site.winter,site.search,'冬日 冬景 冬日街拍 街拍'].join(' ')
+ }
+ for(const id of data.parkStops){
+   const site=sites[id];site.cliff=data.scrambles?.some(r=>r.id===site.name);
+   site.search=[sites[site.park].name,'北面 双园 公园',site.cliff?'攀岩 攀爬 滑翔':''].join(' ')
+ }
+ gardenSeen=new Set(store.get('gardens',[]).filter(id=>sites[id]?.park));
  stamps=new Set(store.get('stamps',[]).filter(id=>Object.hasOwn(sites,id)));
  target=nextTarget();selected=target||'first';
  const order=['meet','statue','motto','shade','eastWing','bulletin','enamel','life','lifePlate','xuesi','westClass','garden','archiveBend','archiveDoor','firstPath','cedarIsland','basketWalk','planeClock','camphorCourt','xiangPorch','sarah','serviceLane','plumDining','dormBalcony','yellowBox','chefWall','netLane','xuesiGate','dormLane','bowenGate','westFork','westOffice','adminTower','streetBus','safetyCourt','schoolDeck','bannerWalk'];
@@ -151,7 +164,46 @@ async function init(){
  requestAnimationFrame(loop);
 }
 function nextTarget(){return ['first','archives','canteen','track','theatre','wenyuan','lake'].find(k=>!stamps.has(k))||null}
+ // Keep the cues in the same place during a jump, a sail and a climb.
+ const gauge=$('effort'),label=gauge.querySelector('b'),dial=gauge.querySelector('.fill');
+ let oldMotion='';
+ function actionHud(){
+   const kind=p.landing?'land':p.rising?'rise':p.gliding?'glide':p.falling?'fall':p.flying?'air':p.climbing?'wall':state.ride?'bike':p.air>.08?'jump':'foot';
+   if(oldMotion!==kind||$('dashTouch').hidden!==!!(p.landing||p.rising||state.ride||state.desk||state.seatMeal||p.tray)){
+     oldMotion=kind;
+     setText($('jumpTouch'),kind==='bike'?'刹车':kind==='wall'?'跃':kind==='jump'?'展翼':'跳');
+     setText($('dashTouch'),p.climbing?'松手':p.flying?(p.gliding?'收翼':'展翼'):'冲');
+     $('dashTouch').setAttribute('aria-label',p.climbing?'松手下落':p.gliding?'收翼下落':p.flying?'展翼滑翔':'冲刺');
+     $('jumpTouch').setAttribute('aria-label',kind==='bike'?'刹车':kind==='wall'?'蹬跃':kind==='jump'?'展翼滑翔':'跳跃');
+     $('dashTouch').hidden=!!(p.landing||p.rising||state.ride||state.desk||state.seatMeal||p.tray);
+     setText($('upTouch'),p.gliding||p.falling?'复飞':'升');
+     setText($('downTouch'),p.gliding?'俯冲':'降');
+     setText($('altitude').lastElementChild,coarse()?(p.landing?'移动取消降落':p.gliding?'左右转向 · 点收翼下落':p.falling?'点展翼减速':'点展翼滑翔') : p.landing?'F 取消降落　移动或上升可复飞':
+       p.gliding?'空格 收翼　Q 俯冲　E 复飞　F 降落':p.falling?'空格 展翼　E 复飞　F 降落':'空格 滑翔　Q 降低　E 升高　F 降落');
+     $('altitude').classList.toggle('landing',!!p.landing);
+     $('altitude').hidden=!p.flying;
+     setText($('flyLabel'),p.landing?'取消降落':p.flying?'降落':'飞行');
+     document.body.dataset.motion=state.drone?'drone':p.flying?'air':'walk';
+   }
+   const cliff=kind==='foot'&&!routeId&&control.cliff();
+   const show=!state.mode&&!state.desk&&!state.ride&&!state.seatMeal&&!state.panel&&!state.clean&&
+     (p.energy<99.91||p.climbing||p.gliding||p.falling||cliff||kind==='jump'&&!state.inside);
+   gauge.hidden=!show;
+   if(!show)return;
+   const fuel=Math.round(p.energy);
+   if(gauge.dataset.level!==String(fuel)){
+     gauge.dataset.level=String(fuel);gauge.classList.toggle('low',fuel<21);
+     dial.style.strokeDashoffset=100-fuel;
+     gauge.setAttribute('aria-valuenow',String(fuel))
+   }
+   const tip=cliff?(coarse()?'靠近岩壁向前推':'向岩壁按住 W'):
+     p.climbing?(coarse()?'上推攀爬':'空格 蹬跃 · C 松手'):
+     p.gliding?'滑翔':p.falling?'下落':kind==='jump'&&!state.inside?(coarse()?'点展翼':'空格 展翼'):
+     fuel<14?'恢复中':p.dash>.3?'冲刺':p.speed>6?'疾跑':'';
+   setText(label,tip)
+ }
 function refreshHud(){
+ oldMotion='';
  $('jumpTouch').textContent=state.ride?'刹车':'跳';
  $('flyLabel').textContent=p.landing?'取消降落':p.flying?'降落':'飞行';
  $('altitude').lastElementChild.textContent=p.landing?'F 取消降落　移动或上升可复飞':'Q 降低 · 悬停长按落地　E 升高　F 降落';
@@ -184,7 +236,7 @@ function launch(e,quick=false){
  if(!net.publicAvailable)store.set('name',p.name);store.set('color',p.color);
  $('title').hidden=true;state.active=true;
  sounds.set(state.sound);
- actor=world.actor(p.color);
+ actor=world.actor(p.color,p.look);
  if(net.online){
    control.reset(-227,-62,0,.065);
    // Once a seat is reserved, move idle arrivals a short way apart. A player
@@ -210,25 +262,25 @@ function launch(e,quick=false){
  }
  refreshHud();net.transmitPosition();
  if(quick==='tour'||entryId&&!quick){
-   const named=entryId&&(route.includes(entryId)||sites[entryId].walk||filmEntry==='street');
+   const named=entryId&&(route.includes(entryId)||sites[entryId].winter||sites[entryId].park||sites[entryId].walk||filmEntry==='street');
    travel(quick==='tour'&&!named?route[0]:entryId||route[0],filmEntry,entryFrame);return
  }
  if(quick){activityMenu();return}pointer();
- toast(coarse()?'左手移动，右手滑动转向。点「活动」直达场地。':'靠近门口按 E　·　K 校园活动　·　F 起飞　·　H 操作指南',3600);
+ toast(coarse()?'左手移动，右手滑动转向。'+(net.online||net.lan?'点「聊天」和同伴说话。':'点「活动」进入北面双园。'):'Shift 冲刺　·　空格 跳跃 / 滑翔　·　N 双园　·　H 操作'+(net.online||net.lan?'　·　回车 聊天':''),3600);
 }
 function stopInput(){
  control?.cancelLook();control?.keys.clear();held.clear();drag=false;touch?.clear();playground?.cancel();
 }
 function close(resume=true){
  if(state.panel==='chat')net.talk.leave();
- state.panel='';modal.hidden=true;body.replaceChildren();stopInput();
+ state.panel='';state.preview=null;modal.hidden=true;body.replaceChildren();stopInput();
  if(resume&&state.active)pointer();
 }
 function panel(kind,kicker,title,text){
  clearTimeout(timeout);$('toast').hidden=true;
  const old=state.panel;
  if(old==='chat')net.talk.leave();
- state.panel=kind;stopInput();if(document.pointerLockElement)document.exitPointerLock();
+ state.panel=kind;state.preview=null;stopInput();if(document.pointerLockElement)document.exitPointerLock();
  modal.hidden=false;modal.className=kind;body.replaceChildren();
  if(kicker){const a=document.createElement('div');a.className='over';a.textContent=kicker;body.append(a)}
  const h=document.createElement('h2');h.textContent=title;body.append(h);
@@ -339,6 +391,11 @@ function framing(site,screenRatio=world.camera.aspect){
    const wide=Math.min(98,fov+Math.max(0,.75-screenRatio)*34);
    return {...site,x,z,yaw:Math.atan2(x-u,z-v),pitch:Math.atan2(y-1.696,Math.hypot(x-u,z-v)),wide}
  }
+ if(site.winter){
+   const portrait=Math.max(0,Math.min(1,(1.45-screenRatio)/.67));
+   return {...site,wide:Math.min(95,site.wide*(1+portrait*.35)+portrait*11+Math.max(0,.75-screenRatio)*17)}
+ }
+ if(site.park)return {...site,wide:screenRatio<.91?80:site.wide||70};
  if(!site.photo&&!site.walk&&!streetMode)return site;
  if(screenRatio>=.9){
    const wide=site.wide||streetFov[site.id];
@@ -357,13 +414,13 @@ addEventListener('resize',()=>{
  if(routeId&&world&&innerHeight>0)state.photoFov=framing(sites[routeId],innerWidth/innerHeight).wide||61
 });
 function setRoute(id){
- if(!id){movieMode=false;streetMode=false;activeFrame=null}
+ if(!id){parkMode=false;winterMode=false;movieMode=false;streetMode=false;activeFrame=null}
  const list=activeFrame?westFrames:chosenRoute();
  routeId=id;routeOrigin=id?framing(sites[id]):null;state.photoFov=id?routeOrigin.wide||61:0;const index=activeFrame?activeFrame.index:list.indexOf(id);
  $('itinerary').hidden=index<0;
  document.body.classList.toggle('takingPhoto',index>=0);
  if(index>=0){
-   setText($('routeIndex'),(activeFrame?'寻景  ':streetMode?'街景  ':movieMode?'光影  ':'实景  ')+String(index+1).padStart(2,'0')+' / '+list.length);
+   setText($('routeIndex'),(winterMode?'冬景  ':parkMode?'双园  ':activeFrame?'寻景  ':streetMode?'街景  ':movieMode?'光影  ':'实景  ')+String(index+1).padStart(2,'0')+' / '+list.length);
    setText($('routeName'),activeFrame?.name||sites[id].name);
  } 
 }
@@ -405,6 +462,8 @@ function room(){
      };
      places('校门与校园生活',gathering.filter(id=>!games.includes(id)&&id!=='class216'));
      places('桥头、操场与西部生活区',streetRoute.filter(k=>!route.includes(k)));
+     if(data.winterStops.length)places('冬日街拍',data.winterStops);
+     if(data.parkStops.length)places('北面双园',data.parkStops);
      places('桂林路商铺',data.shopfronts.map(shop=>shop.spot));
      places('课余活动与自习',gathering.filter(id=>games.includes(id)||id==='class216'));
      places('实景取景点',route);
@@ -501,9 +560,100 @@ function frameWalk(){
  }
  const r=node('div','btns');button(r,'校园活动',activityMenu);button(r,'返回漫游',()=>close());
 }
+function enterClimb(id){
+ travel(id);endRoute();
+ const rock=data.scrambles.find(r=>r.id===sites[id].name);
+ if(!rock)return;
+ const s={id,x:rock.x,z:rock.z+rock.d/2+3.91,yaw:0};
+ const [x,z]=arrivalPoint(s,net.seat||0);
+ control.reset(x,z,0,.17);state.fp=false;
+ refreshHud();pointer();net.transmitPosition();
+ toast(coarse()?'左手向前推，贴墙上攀。点「跃」加速。':'按住 W 攀爬　·　空格蹬跃　·　C 松手',3100)
+}
+function winterBook(){
+ if(!data.winterStops.length)return streetWalk();
+ panel('winter','XUHUI    /    冬日街拍','从园门走到梧桐深处');
+ const tabs=node('div','laneTabs'),page=node('section','lanePage');
+ const chapters=[...new Set(data.winterStops.map(id=>sites[id].winter))];
+ const render=chapter=>{
+   for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.chapter===chapter));
+   const ids=data.winterStops.filter(id=>sites[id].winter===chapter);
+   page.replaceChildren();
+   const id=ids.includes(routeId)?routeId:ids[0];
+   const cover=button(page,'',()=>travel(id));cover.classList.add('laneCover');
+   if(streetscapes[chapter])cover.style.setProperty('--frame','url("'+streetscapes[chapter]+'")');
+   const start=String(data.winterStops.indexOf(ids[0])+1).padStart(2,'0');
+   node('small','',cover,'冬日街拍　/　'+start+' — '+String(Number(start)+ids.length-1).padStart(2,'0'));
+   node('strong','',cover,chapter);
+   node('span','',cover,id===routeId?'回到取景点　→':'从这里出发　→');
+   const list=node('div','laneFrames',page);
+   for(const key of ids){
+     const b=button(list,'',()=>travel(key));b.dataset.winterStop=key;
+     if(key===routeId)b.setAttribute('aria-current','step');
+     node('small','',b,String(data.winterStops.indexOf(key)+1).padStart(2,'0'));
+     node('span','',b,sites[key].name);node('i','',b,'›')
+   }
+ };
+ for(const name of chapters)button(tabs,name,()=>render(name)).dataset.chapter=name;
+ render(sites[routeId]?.winter||chapters[0]);
+ node('p','winterTip',body,'进入路线时切换为阴天。'+(coarse()?'点左右箭头换站，点站名回到目录。':'用 [ ] 换站，T 切换光线，X 退出取景。'));
+ const r=node('div','btns');button(r,'校园活动',activityMenu);button(r,'返回漫游',()=>close());
+}
+function parkBook(){
+ panel('parks','XUHUI    /    北面双园','桂林公园与康健园');
+ const columns=node('div','parkSpread');
+ for(const [index,key] of ['guilin','kangjian'].entries()){
+   const page=node('section','gardenPage',columns);
+   const stops=data.parkStops.filter(id=>sites[id].park===key);
+   const start=button(page,'',()=>travel(key));start.dataset.garden=key;
+   start.style.setProperty('--garden-image','url("'+covers[index]+'")');
+   const title=node('strong','',start);node('b','',title,sites[key].name);
+   node('small','',title,stops.filter(k=>gardenSeen.has(k)).length+' / '+stops.length+'　已到访');
+   node('span','',start,'去南门　→');
+   const list=node('div','gardenList',page);
+   for(const id of stops){
+     const item=button(list,'',()=>travel(id));item.dataset.gardenStop=id;
+     if(routeId===id)item.setAttribute('aria-current','step');
+     if(gardenSeen.has(id))item.classList.add('visited');
+     node('small','',item,String(data.parkStops.indexOf(id)+1).padStart(2,'0'));
+     node('span','',item,id===key?'南门':sites[id].name);
+     if(sites[id].cliff)node('i','',item,'攀岩')
+   }
+ }
+ const foot=node('div','gardenPractice');
+ const note=node('div','',foot);node('strong','',note,'从岩壁到湖面');
+ node('p','',note,coarse()?'向前推摇杆上攀，点「跃」蹬起。登顶后跳起，点「展翼」。':'按住 W 上攀，空格蹬跃，C 松手。登顶后跳起，再按空格滑翔。');
+ button(foot,'去练攀爬',()=>enterClimb(sites[routeId]?.cliff?routeId:'lakeCliff'),true).id='tryClimb';
+ const r=node('div','btns');
+ button(r,'双园地图',()=>{selected=sites[routeId]?.park?routeId:'guilin';openMap(selected)});
+ button(r,'校园活动',activityMenu);button(r,'返回漫游',()=>close());
+}
+function parkName(){
+ if(p.z> -189)return '';
+ const index=p.x<0?0:1,ring=data.precincts?.[index];
+ if(!ring)return '';
+ let inside=false;
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const [x,z]=ring[i],[u,v]=ring[j];
+   if((z>p.z)!==(v>p.z)&&p.x<x+(p.z-z)*(u-x)/(v-z))inside=!inside
+ }
+ return inside?index?'康健园':'桂林公园':''
+}
+function markPark(id){
+ if(!sites[id]?.park||gardenSeen.has(id))return;
+ gardenSeen.add(id);store.set('gardens',[...gardenSeen])
+}
 function activityMenu(){
  panel('activities','XUHUI    /    课余时光','校园活动');
  const fav=node('div','favTrips');
+ if(data.parkStops.length){
+   const gardens=button(fav,'北面双园',parkBook);gardens.id='gardenTour';
+   node('small','',gardens,'桂林公园 · 康健园 · 攀岩滑翔　'+(coarse()?'':'N'))
+ }
+ if(data.winterStops.length){
+   const winter=button(fav,'冬日街拍',winterBook);winter.id='winterTour';
+   node('small','',winter,'园门 · 梧桐街 · 红砖楼　'+data.winterStops.length+' 站'+(coarse()?'':'　I'))
+ }
  const road=button(fav,'桂林路街景',streetWalk);
  road.id='streetTour';node('small','',road,'商学院 · 一教 · 西操场 · 桃李居　'+streetRoute.length+' 站');
  const frames=button(fav,'西部寻景',frameWalk);frames.id='westFrames';
@@ -528,8 +678,61 @@ function activityMenu(){
  button(r,p.landing?'取消降落':p.flying?'降落':'自由飞行',()=>{close();if(state.ride||state.seatMeal||p.tray){freeFly();return}desks.stand();if(state.inside||state.drone){land();control.reset(-227,-62,0,.065)}freeFly()});
  button(r,'打开地图',openMap);button(r,net.publicAvailable?'公共校园':net.lan?'邀请同伴':'局域网联机',room);
 }
+function outfit(){
+ panel('outfit','XUHUI    /    漫游手记','人物外观');
+ const panelBox=node('div','fittingRoom');
+ const frame=node('div','figure',panelBox),canvas=node('canvas','',frame);
+ const style=state.preview={look:p.look,color:p.color,angle:.27,mode:0,canvas};
+ const choose=node('div','fittingOptions',panelBox);
+ const spin=(dir)=>{style.angle+=dir*Math.PI/5};
+ const rotate=node('div','rotateFigure',frame);
+ button(rotate,'‹',()=>spin(-1)).ariaLabel='向左转';
+ node('small','',rotate,'拖动旋转');
+ button(rotate,'›',()=>spin(1)).ariaLabel='向右转';
+ let start=null;
+ canvas.setAttribute('aria-label','角色三维预览，按左右方向键旋转');canvas.tabIndex=0;
+ canvas.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();spin(e.key==='ArrowRight'?1:-1)}};
+ canvas.onpointerdown=e=>{if(start!==null)return;start=e.clientX;canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointermove=e=>{
+   if(start===null||!canvas.hasPointerCapture(e.pointerId))return;
+   style.angle+=(e.clientX-start)/canvas.clientWidth*Math.PI*1.65;start=e.clientX
+ };
+ canvas.onlostpointercapture=()=>{start=null};
+ function group(name,key,labels,values=labels.map((_,i)=>i)){
+   node('div','fitLabel',choose,name);
+   const list=node('div','fitRow '+key,choose);
+   const paint=()=>Array.from(list.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(style[key]===values[i])));
+   labels.forEach((label,i)=>{
+     const b=button(list,label,()=>{
+       style[key]=values[i];paint();
+       if(key==='mode')style.angle=i===2?Math.PI+.224:.27
+     });
+     b.setAttribute('data-'+key,i);
+     if(key==='color'){
+       b.title=label;b.ariaLabel=label+'外套';b.textContent='';
+       b.style.setProperty('--coat','#'+values[i].toString(16).padStart(6,'0'))
+     }
+   });
+   paint();
+ }
+ group('造型','look',['利落短发','低马尾','圆框眼镜','齐耳短发']);
+ group('外套','color',['松绿','朱红','湖蓝','桂黄','藤紫'],colors);
+ group('预览','mode',['近景','全身','滑翔']);
+ const r=node('div','btns');
+ button(r,'取消',()=>close());
+ button(r,'保存外观',()=>{
+   if(p.look!==style.look||p.color!==style.color){
+     p.look=style.look;p.color=style.color;
+     store.set('look',p.look);store.set('color',p.color);
+     actor.remove();actor=world.actor(p.color,p.look);net.transmitPosition()
+   }
+   close();toast(state.fp?'外观已保存，切换到第三人称查看':'外观已保存',1400)
+ },true).id='wear';
+}
 function menu(){
  panel('menu','FIELD GUIDE    /    操作指南','校园漫游','点击画面锁定鼠标，按 Esc 释放。也可以按住鼠标左键拖动或使用方向键环顾。');
+ const style=button(body,'人物外观',outfit);style.id='choosePerson';
+ node('small','',style,(coarse()?'':'Y　·　')+'试穿与预览　→');
  const look=node('div','lookPrefs');
  const line=node('label','',look,'转向灵敏度');
  const slider=node('input','',line);slider.type='range';slider.min=35;slider.max=225;slider.step=5;
@@ -551,19 +754,19 @@ function menu(){
  });
  steady.setAttribute('aria-pressed',String(state.steady));steady.title='切换第一人称行走时的轻微起伏';
  const items=node('div','');items.id='controls';
- for(const [key,val] of [['WASD','移动'],['Shift','跑步'],['空格','跳跃'],['E','互动 / 开关门'],['V','切换视角'],['F','飞行 / 降落'],['Q E','降低 / 升高'],['Enter','同场聊天'],['B','全校航拍 / 返回'],['K','校园生活与活动'],['J','入座 / 起身'],['滚轮','第三人称远近'],['M','地图与传送'],['L','实景路线 / 下一站'],['[ ]','上 / 下一站'],['X','退出实景路线'],['G','挥手'],['T','晴日 / 日暮'],['P','保存照片'],['U','隐藏界面'],['H','开关菜单']]){
+ for(const [key,val] of [['WASD','移动'],['Shift / 右键','点按冲刺，按住疾跑'],['空格','跳跃，空中展翼或收翼'],['W','贴近攀岩点向上爬'],['空格 / C','攀爬时蹬跃 / 松手'],['E','互动 / 开关门'],['V','切换视角'],['F','飞行 / 降落'],['Q E','下降 / 升高或复飞'],['Enter','同场聊天'],['B','全校航拍 / 返回'],['K','校园生活与活动'],['J','入座 / 起身'],['滚轮','第三人称远近'],['M','地图与传送'],['N','双园与攀岩'],['I','冬日街拍'],['Y','人物外观'],['L','实景路线 / 下一站'],['[ ]','上 / 下一站'],['X','退出实景路线'],['G','挥手'],['T','晴日 / 日暮 / 阴天'],['P','保存照片'],['U','隐藏界面'],['H','开关菜单']]){
    if(key==='Enter'&&!net.online&&!net.lan)continue;
    const item=node('span','',items);node('b','',item,key);item.append(val)
  }
  const r=node('div','btns');
  button(r,'校园活动',activityMenu);button(r,'校园地图',openMap);button(r,'实景路线',()=>travel(routeId||route[0],currentWalk()));button(r,'桂林路街景',streetWalk);if(window.publicCampus)button(r,'分享链接',()=>shareCampus(routeId));button(r,state.drone?'落地':'校园航拍',()=>{close();fly()});button(r,'明信片',album);button(r,window.staticCampus?'项目与下载':net.publicAvailable?'公共校园':net.lan?'邀请好友':'联机指南',room);
- button(r,state.dusk?'切换晴日':'切换日暮',()=>{toggleTime();close()});
+ button(r,state.dusk?'切换阴天':state.cloudy?'切换晴日':'切换日暮',()=>{toggleTime();close()});
  button(r,state.low?'开启高画质':'切换流畅画质',()=>{state.low=!state.low;store.set('low',state.low);world.quality(!state.low);close()});
  button(r,state.sound?'关闭音效':'打开音效',()=>{state.sound=!state.sound;store.set('sound',state.sound);sounds.set(state.sound);close()});
  button(r,'回到一教南侧',()=>{life.clear();endRoute();race=null;land();control.reset(-227,-62,0,.065);target='first';refreshHud();close()});
  button(r,'继续漫游',()=>close(),true);
 }
-let mapWide=false,mapGroup=null;
+let mapWide=false,mapGroup=null,allChapters=false;
 const alias={
   shops:'沿街 商店 商铺 店铺 桂林路商铺',coffee64:'咖啡馆 奶茶 64号 商铺',northShop:'桂林路北 商铺',laneShop:'新村 商铺',
   dormW7:'信息办 图文信息大楼 西7 西七 博文楼',finance:'金融 商学楼',science:'数学 物理学院 数理大楼',liberal:'文科实训楼 文科实验 实训',third:'第三教学大楼 东三教',
@@ -571,28 +774,33 @@ const alias={
   canteen:'香樟园食堂 香樟苑食堂 南门',xiangWest:'香樟园 餐厅 食堂',taoli:'桃李园 桃李苑 食堂 桃李园食堂 桃李苑食堂 桃李居食堂',ziwei:'东部 紫薇园 食堂 紫薇苑食堂 紫薇园食堂',
   unesco:'联合国教师发展中心 教科文 UNESCO',party:'党校 虹漕南路',westgate:'西门 虹漕南路西门 学校西门',eastArrival:'东门 东校门',ball:'足球 踢球 足球场',shuttle:'羽毛球 球馆',piano:'钢琴 弹琴 立式钢琴',bath:'浴室 洗澡',parcel:'快递 驿站 取件 取包裹 菜鸟' ,locker:'送餐 取餐 外卖柜',cycles:'自行车 扫码骑行',gate:'西部 正门',eastgate:'东部 正门'
 };
-function openMap(){
- selected=routeId||target||(sites[state.inside?.id]?state.inside.id:selected)||'first';
+function openMap(place){
+ const local=parkName();
+ selected=(typeof place==='string'&&sites[place]?place:'')||routeId||(local&&data.parkStops.find(id=>sites[id].name===local))||target||(sites[state.inside?.id]?state.inside.id:selected)||'first';
  panel('map','','校园地图　·　'+stamps.size+' / 7');
  const jump=node('span','mapJump',body.querySelector('h2'));
  const category=s=>s.photo?'实景':s.yaw==null?'集章':games.includes(s.id)?'活动':['salon','tiered','class216'].includes(s.id)?'教室':s.id==='teaching'?'校园':s.category||'街景';
- const groups=['集章','街景','商铺','校园','生活','宿舍','周边','活动','教室','实景'];
+ const groups=['集章','公园','冬景','街景','商铺','校园','生活','宿舍','周边','活动','教室','实景'];
  const all=[...data.sites,...data.pois.filter(s=>!s.photo),...route.map(id=>sites[id])];
  const sorted=groups.flatMap(g=>all.filter(s=>category(s)===g));
  const outer=s=>s.x< -646||s.z< -334||s.x>424||s.z>286;
  const overview=s=>outer(s)||category(s)==='周边'||outer(p);
- mapWide=overview(sites[selected]);
+ mapWide=overview(sites[selected]);allChapters=false;
  const row=node('div','mapLayout'),chart=node('div','chart',row),canvas=node('canvas','',chart);
  canvas.id='mapCanvas';canvas.width=1600;canvas.height=900;
- const zoom=button(chart,'',()=>{mapWide=!mapWide;render()});zoom.className='atlasZoom';
+ const zoom=button(chart,'',()=>{
+   if(sites[selected]?.winter){allChapters=!allChapters;render();return}
+   if(sites[selected]?.park){input.value='';select(sites[selected].park==='guilin'?'kangjian':'guilin');return}
+   mapWide=!mapWide;render()
+ });zoom.className='atlasZoom';
  const shelf=node('div','mapShelf',row);
  const input=node('input','mapQuery',shelf);
- input.type='search';input.placeholder='搜索楼名、宿舍、店铺…';input.ariaLabel='搜索地点';input.autocomplete='off';input.maxLength=45;
+ input.type='search';input.placeholder='搜公园、楼名、宿舍、店铺…';input.ariaLabel='搜索地点';input.autocomplete='off';input.maxLength=45;
  const list=node('div','',shelf);list.id='choices';
  const foot=node('div','route'),detail=node('p','',foot),controls=node('div','btns',foot);
  function select(id){
-   selected=id;
-   if(outer(sites[id])||category(sites[id])==='周边')mapWide=true;
+   selected=id;allChapters=false;
+   if(sites[id].park||outer(sites[id])||category(sites[id])==='周边')mapWide=true;
    else if(!outer(p))mapWide=false;
    render()
  }
@@ -617,7 +825,7 @@ function openMap(){
  }
  function render(){
    const scroll=list.scrollTop;list.replaceChildren();
-   const valid=results();
+   const valid=!input.value&&sites[selected]?.winter?data.winterStops.map(id=>sites[id]):results();
    if(!valid.length){
      node('p','noResults',list,'没有找到地点，试试“博文”或“食堂”。');
      go.disabled=aim.disabled=true;if(invite)invite.hidden=true;mapGroup=new Set();redrawMap();detail.textContent='';return
@@ -626,17 +834,17 @@ function openMap(){
    const site=sites[selected],group=category(site);
    if(outer(site)&&!mapWide)mapWide=true;
    mapGroup=new Set(valid.filter(s=>s.yaw!=null&&(input.value||category(s)===group)).map(s=>s.id));
-   zoom.textContent=mapWide?'放大校区':'查看周边';
-   zoom.hidden=!!outer(site);
+   zoom.textContent=site.winter?(allChapters?'放大路段':'全部六段'):site.park?(site.park==='guilin'?'切到康健园 →':'← 切到桂林公园'):mapWide?'放大校区':'查看周边';
+   zoom.hidden=!site.park&&!site.winter&&!!outer(site);
    for(const s of valid){
      const btn=button(list,'',()=>select(s.id));btn.dataset.id=s.id;btn.setAttribute('aria-pressed',String(selected===s.id));
      if(selected===s.id)btn.classList.add('current');
-     node('b','',btn,stamps.has(s.id)?'✓':String(sorted.indexOf(s)+1));btn.append(s.name);node('small','',btn,Math.round(distance(p,s))+' m')
+     node('b','',btn,stamps.has(s.id)?'✓':s.winter?String(data.winterStops.indexOf(s.id)+1).padStart(2,'0'):String(sorted.indexOf(s)+1));btn.append(s.name);node('small','',btn,Math.round(distance(p,s))+' m')
    }
    list.scrollTop=scroll;
    for(const el of jump.children)el.classList.toggle('on',el.textContent===group);
    go.disabled=aim.disabled=false;
-   go.textContent=site.photo||site.walk?'前往取景':games.includes(site.id)?'开始活动':'传送到附近';detail.textContent=site.name+'　·　'+detailFor(site.id);
+   go.textContent=site.park?'去这里':site.photo||site.walk||site.winter?'前往取景':games.includes(site.id)?'开始活动':'传送到附近';detail.textContent=site.name+'　·　'+detailFor(site.id);
    if(invite)invite.hidden=!canInvite(site.id)||go.disabled;
    const picked=list.querySelector('.current');
    if(picked){
@@ -649,6 +857,7 @@ function openMap(){
    input.value='';const head=sorted.find(s=>category(s)===g);
    if(head){select(head.id);const btn=list.querySelector('.current');list.scrollTop=btn.offsetTop-list.firstElementChild.offsetTop}
  });
+ jump.children[1].dataset.parks='';jump.children[1].title='桂林公园 · 康健园 · 攀岩';
  input.oninput=()=>{list.scrollTop=0;const head=results()[0];if(head)select(head.id);else render()};
  input.onkeydown=e=>{
    if(e.key==='Escape'&&!e.isComposing)return;
@@ -668,7 +877,7 @@ function openMap(){
 }
 function redrawMap(){
  const canvas=$('mapCanvas');
- if(canvas)marks=paintMap(canvas,p,[...net.peers.values()],stamps,selected,false,mapWide,mapGroup)
+ if(canvas)marks=paintMap(canvas,p,[...net.peers.values()],stamps,selected,false,mapWide,mapGroup,allChapters)
 }
 // A long frontage may have very little depth between the kerb and a wall.
 // Prefer nearby places behind the camera, then spread along the pavement.
@@ -703,7 +912,7 @@ function arrivalPoint(s,seat){
  for(const [dx,dz] of approachGrid(s)){
    const x=s.x+t*dx+u*dz,z=s.z-u*dx+t*dz;
    if((Math.abs(x)<9.4&&Math.abs(s.x)>9.4)||control.blocked(x,z,height))continue;
-   if((s.photo||s.walk)&&control.blocked(x-u*.53,z-t*.53,height+1.58,.11,true))continue;
+   if((s.photo||s.walk||s.park||s.winter)&&control.blocked(x-u*.53,z-t*.53,height+1.58,.11,true))continue;
    if(!peers.some(q=>Math.abs(q.y-(s.level||0)*4.12)<2&&Math.hypot(x-q.x,z-q.z)<.68)){
      choice=choice||[x,z];if(available>=seat)return [x,z]
    }
@@ -719,7 +928,10 @@ function travel(id,film=false,frame=null){
  streetMode=streetRoute.includes(id)&&(film==='street'||sites[id]?.walk===true);
  life.clear();desks.stand();
  const s=framing(sites[id]);target=id;selected=id;race=null;
- const framed=s.photo||streetMode||!!activeFrame;
+ if(s.winter&&!winterMode){state.dusk=false;state.cloudy=true}
+ winterMode=!!s.winter;
+ parkMode=!!s.park;markPark(id);
+ const framed=s.photo||winterMode||streetMode||parkMode||!!activeFrame;
  setRoute(framed?id:'');
  if(games.includes(id)){
    land();close(false);action=null;target=null;playground.start(id);
@@ -773,7 +985,7 @@ function activity(s){
  v.options.forEach((value,i)=>button(row,value,()=>{
    if(v.answer!=null&&v.answer!==i){error.textContent='再想想，线索就在刚才的文字里。';return}
    if(id==='canteen')state.boost=90;
-   if(id==='lake')state.dusk=i===1;
+   if(id==='lake'){state.dusk=i===1;state.cloudy=false}
    earn(id);
  }));
 }
@@ -810,18 +1022,21 @@ function identify(){
  const plaza=Math.abs(p.x+227)<78&&p.z>=-90&&p.z< -59;
  if(routeId&&distance(p,routeOrigin)>5.5)endRoute();
  const closest=sites[routeId]||((sites[target]&&distance(p,sites[target])<6)?sites[target]:data.pois.find(a=>distance(p,a)<6));
- locationName=(s?.id==='first'&&state.zone?((state.level+1)+'F · '+state.zone.name):s?.name)||closest?.name||(plaza?'一教南侧':onTrack?'西操场':onLake?'学思湖':Math.abs(p.x)<15?'桂林路':distance(p,near)<35&&near.id!=='track'?near.name:p.x<0?'徐汇西部':'徐汇东部');
- setText($('place'),(Math.abs(p.x)<15||locationName.length>8||Math.abs(p.x)>612||p.z>245||p.z< -312||locationName.startsWith('徐汇')?'':p.x<0?'西部 · ':'东部 · ')+locationName);
+ if(!p.flying&&closest?.park&&distance(p,closest)<4)markPark(closest.id);
+ const garden=parkName();
+ locationName=(s?.id==='first'&&state.zone?((state.level+1)+'F · '+state.zone.name):s?.name)||closest?.name||garden||(plaza?'一教南侧':onTrack?'西操场':onLake?'学思湖':Math.abs(p.x)<15?'桂林路':distance(p,near)<35&&near.id!=='track'?near.name:p.x<0?'徐汇西部':'徐汇东部');
+ setText($('place'),(closest?.park||garden?(closest?.park&&closest.id!==closest.park?sites[closest.park].name+' · ':''):Math.abs(p.x)<15||locationName.length>8||Math.abs(p.x)>612||p.z>245||p.z< -312||locationName.startsWith('徐汇')?'':p.x<0?'西部 · ':'东部 · ')+locationName);
  let actionLabel='';action=null;
  const door=world.doors[near.id];
  if(p.flying){
    hint.hidden=true;
    const a=state.landing;
-   const phase=a?(a.time<a.start?'移向落点':p.y<a.goal.y+2.6?'准备着陆':'降落中'):p.rising?'起飞':'飞行';
+   const phase=p.gliding?'滑翔':p.falling?'下落':a?(a.time<a.start?'移向落点':p.y<a.goal.y+2.6?'准备着陆':'降落中'):p.rising?'起飞':'飞行';
    setText($('altitude').firstElementChild,phase+'　'+(a?Math.max(0,p.y-a.goal.y).toFixed(1):Math.round(p.y))+' m');
    if(a)$('altitude').style.setProperty('--descend',(a.progress*100).toFixed(1)+'%');
    return
  }
+ if(p.climbing||p.air>.3){hint.hidden=true;return}
  const nearby=!race&&!routeId&&life.current();
  if(nearby){[actionLabel,action]=nearby}
  else if(state.desk){
@@ -930,16 +1145,20 @@ function switchView(){endRoute();control.cancelLook();if(state.drone)land();stat
  if(state.mode==='shuttle'){p.yaw=state.side===1?0:Math.PI;p.pitch=state.fp?.072:-.128}
  refreshHud();if(!p.flying&&!state.mode)toast(state.fp?'第一人称':'第三人称',1050)}
 function wave(){if(state.ride||p.tray)return;p.wave=2.45;net.transmitPosition();toast('向同伴挥手',1200)}
-function toggleTime(){state.dusk=!state.dusk;toast(state.dusk?'日暮 · 灯火初上':'晴日 · 林间漫步',1500)}
-function interact(){if(state.active&&!state.panel&&!state.mode&&!state.drone){identify();action?.()}}
+function toggleTime(){
+ const twilight=!state.dusk&&!state.cloudy;
+ state.cloudy=state.dusk;state.dusk=twilight;
+ toast(state.dusk?'日暮 · 灯火初上':state.cloudy?'阴天 · 梧桐冬色':'晴日 · 林间漫步',1500)
+}
+function interact(){if(state.active&&!state.panel&&!state.mode&&!state.drone&&!p.climbing){identify();action?.()}}
 function setup(){
  $('startTour').onclick=e=>launch(e,'tour');
  $('shareCampus').onclick=()=>shareCampus();
  $('prevScene').onclick=()=>stepRoute(-1);$('nextScene').onclick=()=>stepRoute(1);
- $('routeStop').onclick=()=>activeFrame?frameWalk():streetMode?streetWalk():movieMode?filmWalk():openMap();$('exitTour').onclick=endRoute;
- // A pointer click on a route arrow should not turn the next Enter into
- // a second step. Preserve keyboard focus when navigating with Tab.
- $('itinerary').addEventListener('click',e=>{
+ $('routeStop').onclick=()=>winterMode?winterBook():parkMode?parkBook():activeFrame?frameWalk():streetMode?streetWalk():movieMode?filmWalk():openMap();$('exitTour').onclick=endRoute;
+ // A pointer click on a HUD control should not steal the next Enter from chat.
+ // Keep focus for Tab users and native keyboard activation.
+ $('hud').addEventListener('click',e=>{
    const action=e.target.closest('button');
    if(e.detail>0&&action&&action===document.activeElement)action.blur()
  });
@@ -952,13 +1171,17 @@ function setup(){
  modal.onclick=e=>{if(e.target===modal)close()};
  addEventListener('blur',stopInput);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopInput()});
+ view.addEventListener('contextmenu',e=>{if(state.active&&!state.panel&&!state.mode)e.preventDefault()});
  view.addEventListener('mousedown',e=>{
+   if(e.button===2&&state.active&&!state.panel&&!state.mode&&!state.drone&&!e.sourceCapabilities?.firesTouchEvents){
+     e.preventDefault();control.keys.add('Sprint');control.dash();return
+   }
    if(!state.active||state.panel||e.button!==0||state.mode==='piano'||e.sourceCapabilities?.firesTouchEvents)return;
    drag=true;
    if(state.mode){playground.press();return}
    pointer()
  });
- addEventListener('mouseup',e=>{if(e.button===0){drag=false;if(!state.panel)playground.release()}});
+ addEventListener('mouseup',e=>{if(e.button===2)control.keys.delete('Sprint');if(e.button===0){drag=false;if(!state.panel)playground.release()}});
  let lockedAt=-Infinity;
  document.addEventListener('pointerlockchange',()=>{
    if(document.pointerLockElement===view)lockedAt=performance.now();
@@ -976,12 +1199,17 @@ function setup(){
    const k=e.code;
    if(e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.keyCode===229)return;
    if(state.panel){
-     if(!e.repeat&&(k==='Escape'||(state.panel==='map'&&k==='KeyM')||(state.panel==='menu'&&k==='KeyH')||(state.panel==='activities'&&k==='KeyK'))){e.preventDefault();close(k!=='Escape')}
+     if(!e.repeat&&(k==='Escape'||(state.panel==='map'&&k==='KeyM')||(state.panel==='menu'&&k==='KeyH')||(state.panel==='activities'&&k==='KeyK')||(state.panel==='winter'&&k==='KeyI')||(state.panel==='parks'&&k==='KeyN')||(state.panel==='outfit'&&k==='KeyY'))){e.preventDefault();close(k!=='Escape')}
      return;
    }
    if(!state.active)return;
-   if((k==='Enter'||k==='NumpadEnter')&&(net.online||net.lan)&&!(e.target instanceof HTMLButtonElement)){
-     e.preventDefault();if(!e.repeat)net.talk.open();return
+   if((k==='Enter'||k==='NumpadEnter')&&!(e.target instanceof HTMLButtonElement)){
+     e.preventDefault();
+     if(!e.repeat){
+       if(net.online||net.lan)net.talk.open();
+       else if(!state.mode)toast(net.publicAvailable?'按 H 进入公共校园，联机后按回车聊天':'聊天需要联机，按 H 查看联机方式',2600)
+     }
+     return
    }
    if(k==='Escape'){stopInput();if(state.mode)playground.stop();else if(state.ride)life.release();else if(state.seatMeal)life.stand();else desks.stand();return}
    if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
@@ -1006,8 +1234,11 @@ function setup(){
    if(k==='KeyJ'){if(state.seatMeal)life.stand();else if(!state.ride&&!p.tray)desks.toggle();return}
    if(k==='KeyL'||k==='BracketRight'||k==='BracketLeft'){e.preventDefault();stepRoute(k==='BracketLeft'?-1:1);return}
    if(k==='KeyX'&&routeId){endRoute();return}
-   if((state.drone||p.flying)&&['KeyE','KeyQ','Space'].includes(k))return;
-   const cb={KeyF:freeFly,KeyB:fly,KeyV:switchView,KeyE:interact,KeyM:openMap,KeyG:wave,KeyH:menu,KeyK:activityMenu,KeyT:toggleTime,KeyP:photo,Space:control.jump,KeyU:()=>{state.clean=!state.clean;refreshHud()}};
+   if((k==='ShiftLeft'||k==='ShiftRight')&&!state.drone){control.dash();return}
+   if(k==='KeyC'&&p.climbing){control.drop();return}
+   if((state.drone||p.flying)&&['KeyE','KeyQ'].includes(k))return;
+   if(state.drone&&k==='Space')return;
+   const cb={KeyF:freeFly,KeyB:fly,KeyV:switchView,KeyE:interact,KeyM:openMap,KeyN:parkBook,KeyI:winterBook,KeyY:outfit,KeyG:wave,KeyH:menu,KeyK:activityMenu,KeyT:toggleTime,KeyP:photo,Space:control.jump,KeyU:()=>{state.clean=!state.clean;refreshHud()}};
    cb[k]?.();
  });
  addEventListener('keyup',e=>{
@@ -1046,6 +1277,7 @@ function loop(now){
  const dt=clamp((now-last)*.001,.001,.085);last=now;time+=dt;
  const auto=p.landing;
  control.tick(dt);
+ if(state.active)actionHud();
  if(!auto&&p.landing){refreshHud();net.transmitPosition()}
  if(auto&&!p.landing){
    refreshHud();net.transmitPosition();
@@ -1071,6 +1303,7 @@ function loop(now){
    }
  }
  walk(dt,p,state);net.draw(dt);
+ if(state.preview)world.preview(state.preview);
  world.draw(time,dt,state.drone||p,state,!state.clean&&mark&&distance(p,mark)<64&&distance(p,mark)>3.5?mark:null);
  requestAnimationFrame(loop);
 }

@@ -173,14 +173,17 @@ export function decorate(scene,data,seeing){
    for(const m of cards)m.visible=stage&&m.position.distanceToSquared(eye)<27**2;
    for(const mat of tex.values())mat.color.setRGB(.935-night*.17,.913-night*.247,.859-night*.31);
    for(const {m,blocks,mode,box} of fittings){
-     const street=mode==='street'||mode==='parked'||mode==='flora';
-     const maxR=mode==='glass'?166:mode==='flora'?(high?45:30):street?(high?59:40):s.inside?.dining?(high?58:39):s.inside?(high?33:25):(high?17:12);
+     const street=mode==='street'||mode==='parked'||mode==='motorPaint'||mode==='flora';
+     // Repeated exterior window bays must remain visible across the street
+     // and above the viewer. Furniture uses a shorter, floor-aware range.
+     const facade=mode==='glass'||mode==='wall'||mode==='facade';
+     const maxR=facade?(high?215:172):mode==='litter'?(high?39:28):mode==='flora'?(high?45:30):street?(high?59:40):s.inside?.dining?(high?58:39):s.inside?(high?33:25):(high?17:12);
      if(box.distanceToPoint(eye)>maxR){m.visible=false;continue}
      let n=0,changed=false;
      for(let j=0;j<blocks.length;j++){
        const {a,origin:o,radius}=blocks[j];
        if(o.distanceToSquared(eye)>(maxR+radius)**2)continue;
-       if(mode!=='glass'&&!street&&Math.abs(eye.y-o.y)>(s.inside?.id==='first'?3.7:7.8))continue;
+       if(!facade&&!street&&Math.abs(eye.y-o.y)>(s.inside?.id==='first'?3.7:7.8))continue;
        if(!seeing.sphere(o.x,o.y,o.z,radius))continue;
        if(mode==='fan'){
           rot.makeRotationY(t*1.91+a.elements[12]*.62);

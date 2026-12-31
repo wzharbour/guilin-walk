@@ -9,7 +9,7 @@ export function campusChat({net,state,p,panel,close,body,node,button,toast}){
  function indicator(){
    trigger.hidden=!net.online&&!net.lan;
    badge.hidden=unread===0;badge.textContent=unread>9?'9+':String(unread);
-   trigger.setAttribute('aria-label','同场聊天'+(unread?'，'+unread+' 条未读':''))
+   trigger.setAttribute('aria-label','同场聊天，按回车打开'+(unread?'，'+unread+' 条未读':''))
  }
  function clean(){
    clearTimeout(timer);unlock=0;history=[];silenced.clear();
@@ -105,12 +105,12 @@ export function campusChat({net,state,p,panel,close,body,node,button,toast}){
    const clear=node('button','',controls,'清空本机');
    const log=node('div','chatLog');log.setAttribute('role','log');log.ariaLabel='本次同游的最近消息';
    const quick=node('div','phrases');
-   for(const text of ['你好呀！','一教门口见','一起去球场？']){
+   for(const text of ['你好呀！','一教门口见','一起去逛公园？']){
      const chip=node('button','',quick,text);
      chip.onclick=()=>{if(!pending){draft=input.value=text;notice='';refresh();focus()}}
    }
    const footer=node('div','composer'),input=node('input','',footer);
-   input.id='chatText';input.enterKeyHint='send';input.placeholder='和同学说点什么…';
+   input.id='chatText';input.enterKeyHint='send';input.placeholder=matchMedia('(pointer:coarse)').matches?'和同学说点什么…':'回车发送　·　Esc 关闭';
    input.value=draft;input.autocomplete='off';input.ariaLabel='聊天内容，最多 80 字';
    const send=button(footer,'发送',submit,true);send.id='chatSend';
    const foot=node('div','chatFoot'),info=node('span','',foot),count=node('span','',foot);
@@ -118,11 +118,12 @@ export function campusChat({net,state,p,panel,close,body,node,button,toast}){
    ui={details,log,input,send,info,count,restore};
    unread=0;indicator();render();refresh();log.scrollTop=log.scrollHeight;
    let composing=false;
-   input.oncompositionstart=()=>{composing=true};
-   input.oncompositionend=()=>{composing=false;draft=input.value;refresh()};
+   input.addEventListener('compositionstart',()=>{composing=true});
+   input.addEventListener('compositionend',()=>{composing=false;draft=input.value;refresh()});
    input.oninput=()=>{draft=input.value;notice='';refresh()};
    input.onkeydown=e=>{
-     if(e.key==='Enter'&&!e.isComposing&&!composing&&e.keyCode!==229){
+     if(e.key==='Enter'&&(e.isComposing||composing||e.keyCode===229)){e.stopPropagation();return}
+     if(e.key==='Enter'){
        e.preventDefault();e.stopPropagation();if(!e.repeat)submit()
      }
    };

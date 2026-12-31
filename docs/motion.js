@@ -1,7 +1,10 @@
+import {traversal} from './traverse.js';
 import {MathUtils as math} from 'three';
 const {sin,cos,hypot,abs,min,max}=Math;
 export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z);
 export function steps(data,world,p,state){
+ const moves=traversal(data,p,state);
+ let elapsed=0,jumpQueue=0,grace=0,sailBuffer=0;
  const doors=Object.values(world.doors);
  const keys=new Set();
  const widths={first:24,archives:16.6,canteen:39,wenyuan:46,theatre:32};
@@ -38,10 +41,17 @@ export function steps(data,world,p,state){
     }
     return 0
  };
+ const deck=(x,z)=>{
+     for(const [cx,cz,w,d,h,angle=0] of data.decks||[]){
+       const a=x-cx,b=z-cz;
+       if(abs(a*cos(angle)-b*sin(angle))<=w/2&&abs(a*sin(angle)+b*cos(angle))<=d/2)return h
+     }
+     return 0
+ };
  const wet=(x,z)=>{
    if(x>19&&x<33&&data.canal?.spans.some(([a,b])=>z>a&&z<b))return true;
    if(z<-205){
-     if(bridge(x,z))return false;
+     if(bridge(x,z)||deck(x,z))return false;
      for(const r of (data.ponds||[])){
        let inLake=false;
        for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -62,7 +72,11 @@ export function steps(data,world,p,state){
  const portico=data.portico;
  const ua=portico&&cos(portico[2]),va=portico&&sin(portico[2]);
  const land=(x,z,prior=.046)=>{
-   if(z< -205){const bh=bridge(x,z);if(bh)return bh}
+   if(z< -205){
+     const cliff=moves.shelf(x,z);if(cliff)return cliff.h;
+     const bh=bridge(x,z);if(bh)return bh;
+     const terrace=deck(x,z);if(terrace)return terrace;
+   }
    if(portico&&abs(x-portico[0])<24.6&&abs(z-portico[1])<13.5){
      const [cx,cz,,half,front,step,rise,count]=portico;
      const u=(x-cx)*ua-(z-cz)*va, v=(z-cz)*ua+(x-cx)*va;
@@ -148,6 +162,7 @@ export function steps(data,world,p,state){
  }
  function blocked(x,z,y,r=.32,cam=false){
    if(x<west||x>east||z<north||z>south)return true;
+   if(z< -205&&y<(moves.shelf(x,z)?.h||0)-.15)return true;
    if(!cam&&(wet(x,z)||world.traffic?.blocked(x,z,y,r)))return true;
    for(const door of doors){
      const u=x-door.s.x,v=z-door.s.z,a=door.s.angle||0;
@@ -180,7 +195,7 @@ export function steps(data,world,p,state){
    return ht+1.6;
  }
  let vx=0,vz=0,vy=0,pace=0,zoom=5.8;
- let approach=null,lift=null,pressDown=0;
+ let approach=null,lift=null,pressDown=0,launchLift=0;
  let groundEye=NaN,eyeSpeed=0,priorFp=false;
  const atRest=()=>{groundEye=NaN;eyeSpeed=0};
  function followStep(floor){
@@ -197,14 +212,14 @@ export function steps(data,world,p,state){
  const glide=n=>{const t=unit(n);return t*t*t*(10+t*(-15+6*t))};
  const mix=(a,b,t)=>a+(b-a)*t;
  function clearFlight(){
-   lift=approach=null;state.landing=null;pressDown=0;atRest();
+   lift=approach=null;state.landing=null;pressDown=launchLift=sailBuffer=0;atRest();
    p.flare=0;p.handReach=1;p.bank=0;
    p.wings=0;p.settle=0;p.landing=false;p.rising=false;p.glideSpeed=0
  }
  // Integrate deltas exactly once per frame. The residual is in radians,
  // not a target absolute orientation, so game poses and warps cannot fight it.
  let yawLeft=0,pitchLeft=0,extension=-1,armMode='',showBody=true;
- let lastMode='',lastStep=1/60;
+ let lastMode='',lastStep=1/60,frameWall=0;
  function cancelLook(){yawLeft=0;pitchLeft=0}
  function arm(allowed,kind){
    if(armMode!==kind||extension<0)extension=allowed;
@@ -224,7 +239,7 @@ export function steps(data,world,p,state){
    if(state.seatMeal){state.seatMeal=null;p.mode='';p.seated=false}
    if(state.ride){state.ride=null;p.mode='';p.bike=null;p.seated=false}
    if(state.desk){state.fp=state.desk.fp;p.mode='';p.seated=false;state.desk=null}
-   keys.clear();cancelLook();extension=-1;vx=vz=vy=pace=0;clearFlight();
+   keys.clear();cancelLook();extension=-1;vx=vz=vy=pace=elapsed=jumpQueue=grace=frameWall=0;clearFlight();moves.reset();
    const h=land(x,z,base+level*rise);
    Object.assign(p,{x,z,y:h,base:h,yaw,dir:yaw,pitch,air:0,speed:0,wave:0,flying:false,kick:0,swing:0});
    locate();state.redraw=true;
@@ -289,7 +304,7 @@ export function steps(data,world,p,state){
      if(approach){abortLanding();return true}
      const goal=landingTarget();
      if(!goal)return false;
-     lift=null;p.rising=false;p.landing=true;
+     lift=null;p.rising=false;p.landing=true;p.falling=p.gliding=false;
      const top=max(p.y,goal.deck);
      const up=top-p.y>.01?.39+Math.sqrt(top-p.y)*.186:0;
      const across=goal.forward?max(.38,goal.radius*3/max(.1,hypot(vx,vz))):goal.radius?.42+goal.radius*.083:0;
@@ -304,6 +319,7 @@ export function steps(data,world,p,state){
      p.speed=vx=vz=vy=0;state.redraw=true;return true
    }
    if(state.inside||state.mode||state.desk||state.ride||state.seatMeal)return false;
+   elapsed=grace=jumpQueue=sailBuffer=0;moves.reset(false);
    p.wings=p.settle=0;
    const y=max(p.y+3.6,clearance(p.x,p.z)+.22);
    riseTo(y,.58+.19*Math.sqrt(y-p.y));return true;
@@ -342,6 +358,111 @@ export function steps(data,world,p,state){
    pitchLeft-=y*.0021*speed;
  }
  const pressed=k=>keys.has(k)?1:0;
+ // Input outside the physics step is consumed on the next update. Keep a
+ // short landing buffer and a grace interval when running off an overlook.
+ const input=()=>[pressed('KeyW')-pressed('KeyS')+(state.stick?.f||0),pressed('KeyD')-pressed('KeyA')+(state.stick?.r||0)];
+ function dash(){return moves.dash(...input())}
+ function startJump(){
+   vy=state.inside?.id==='first'?3.62:state.inside?5.44:6.66;
+   jumpQueue=grace=sailBuffer=p.settle=0;elapsed=.0001;
+ }
+ function leaveRock(){
+   vx=0;vz=1.87;vy=0;p.base=land(p.x,p.z);p.air=max(0,p.y-p.base);elapsed=.25
+ }
+ function drop(){
+   if(p.climbing&&moves.drop())leaveRock();
+   else if(p.gliding)moves.fold()
+ }
+ function jump(){
+   if(state.drone||state.mode||state.panel||state.desk||state.ride||state.seatMeal)return;
+   if(p.climbing){moves.boost();return}
+   if(p.gliding){moves.fold();return}
+   if(p.rising||p.landing)return;
+   if(!p.flying&&(!p.air&&!elapsed||grace>0)){startJump();return}
+   // Preserve a second tap that arrived before the jump visibly cleared the ground.
+   // A held key still counts only once. Clear the intent on a grab or a teleport.
+   if(!p.flying&&!state.inside&&vy>0&&elapsed<=.045){
+     sailBuffer=.14;return
+   }
+   if(p.flying||!state.inside&&p.air>.22&&elapsed>.045){
+     const airborne=p.flying;
+     if(moves.open()){
+       // A wing slows the descent. Opening it never gives a second impulse.
+       vy=min(airborne?0:2.86,max(-4.8,vy));p.base=p.y;
+       launchLift=!airborne&&moves.shelf(p.x,p.z) ? .795 : 0;
+       elapsed=grace=jumpQueue=sailBuffer=0;state.redraw=true;locate();return
+     }
+   }
+   if(!p.flying&&vy<0&&p.air<.46)jumpQueue=.135;
+ }
+ function groundAt(x,z){
+   const y=land(x,z);
+   return !indoor(x,z)&&!blocked(x,z,y,.34)&&abs(x)>10.68?y:null
+ }
+ function touchDown(y){
+   const s=min(1,hypot(vx,vz)/6.8);
+   vx*=.62;vz*=.62;vy=p.air=elapsed=grace=jumpQueue=0;
+   p.base=p.y=y;p.flying=false;p.speed=6.8*s;
+   moves.reset(false);clearFlight();p.settle=.31;state.redraw=true;locate()
+ }
+ function descend(dt,fb,lr){
+   // Integrate in short steps so fast dives cannot tunnel through a tree,
+   // a parapet or the elevated rock platforms, even at a low frame rate.
+   const target=moves.sail(dt,fb,lr,pressed('KeyQ'));
+   // Keep the first fraction of a second shallow when leaving the lip.
+   // Lift never raises the avatar or applies a second jump impulse.
+   if(launchLift>0){
+     launchLift=max(0,launchLift-dt);
+     if(p.gliding&&!pressed('KeyQ')&&moves.shelf(p.x,p.z))target.sink*=1-.93*ramp(launchLift/.274)
+   }
+   const k=-Math.expm1(-dt*(p.gliding?5.5:2.15));
+   vx+=(target.x-vx)*k;vz+=(target.z-vz)*k;
+   if(p.gliding)vy+=(-target.sink-vy)*(-Math.expm1(-dt*(vy>0?5:7)));
+   else vy=max(-24,vy-dt*19.6);
+   const n=max(1,Math.ceil(hypot(vx,vz,vy)*dt/.18));
+   for(let j=0;j<n;j++){
+     const x=p.x+vx*dt/n,z=p.z+vz*dt/n,y=min(245,p.y+vy*dt/n);
+     const deck=land(x,z);
+     // The conservative overhead map also covers tree crowns. Below a
+     // canopy, use the detailed foot and head colliders to reach the path.
+     const solid=blocked(x,z,y,.34,true)||blocked(x,z,y+1.47,.28,true);
+     // The half-metre overhead raster rounds up and extends beyond a cliff.
+     // There the exact deck and side colliders above are authoritative.
+     const roof=surface(x,z);
+     const buffer=(grid3D?.step||0)*1.19+.35;
+     const shelf=z< -205&&(data.scrambles||[]).some(a=>abs(x-a.x)<=a.w/2+buffer&&
+       abs(z-a.z)<=a.d/2+buffer&&roof<=a.h+.64);
+     const high=!shelf&&roof>2.3&&p.y>=surface(p.x,p.z)-.1&&y<roof+.08&&y>deck+.56;
+     const edge=x<west+1||x>east-1||z<north+1||z>south-1;
+     if(!solid&&!high&&!edge&&!indoor(x,z)&&(!(abs(x)<10.68)||y>4.3)&&(!wet(x,z)||y>1.1)){
+       p.x=x;p.z=z;
+     }else{
+       vx=vz=0;
+       if(high||abs(p.x)<10.68||wet(p.x,p.z)||groundAt(p.x,p.z)==null){
+         recover();return
+       }
+     }
+     const floor=land(p.x,p.z);
+     if(y<=floor+.04&&vy<=0){
+       const clear=groundAt(p.x,p.z);
+       if(clear==null){recover();return}
+       touchDown(clear);return
+     }
+     if(blocked(p.x,p.z,y,.3,true)||y<1.13&&wet(p.x,p.z)||abs(p.x)<10.68&&y<4.36){
+       recover();return
+     }
+     p.y=max(y,floor)
+   }
+   p.flare=mix(p.flare||0,p.gliding?.83*ramp((2.9-p.y+land(p.x,p.z))/2.62):0,-Math.expm1(-dt*7));
+   p.glideSpeed=hypot(vx,vz);p.speed=hypot(p.glideSpeed,vy);p.base=p.y;p.wave=0;locate()
+ }
+ function recover(){
+   // Keep position continuous on obstruction. The existing landing planner
+   // searches both banks and, if needed, flies around overhanging roofs.
+   p.gliding=p.falling=false;state.redraw=true;
+   if(fly())approach.recovery=true;
+   else riseTo(max(p.y+.4,clearance(p.x,p.z)+.2),.71);
+ }
  function aim(dt){
    const d=state.drone,a=d||p;
    const mode=d?'drone':state.mode||'walk';
@@ -374,6 +495,12 @@ export function steps(data,world,p,state){
      door.move(dt);
    }
    if(!state.active||state.panel||state.drone||state.mode==='piano'){vx=vz=p.speed=0;return}
+   // Keep the duration of a burst, climbing boost or sail independent of
+   // the display rate. Camera input and doors still run once per frame.
+   const n=state.mode||state.ride||state.desk||state.seatMeal?1:max(1,Math.ceil(dt*120-1e-8));
+   for(let i=0;i<n;i++)advance(dt/n)
+ }
+ function advance(dt){
    if(state.mode==='shuttle'&&!state.fp)p.yaw=state.side===-1?Math.PI:0;
    if(state.seatMeal){
       const d=state.seatMeal;
@@ -386,11 +513,24 @@ export function steps(data,world,p,state){
       vx=vz=vy=p.speed=0;p.dir=0;p.pitch=math.clamp(p.pitch,-1.11,.97);p.yaw=math.clamp(p.yaw,-1.32,1.32);
      p.wave=max(0,p.wave-dt);return
    }
-   const fb=pressed('KeyW')-pressed('KeyS')+(state.stick?.f||0),lr=pressed('KeyD')-pressed('KeyA')+(state.stick?.r||0);
-   const sprint=pressed('ShiftLeft')||pressed('ShiftRight');
+   const [fb,lr]=input();
+   moves.clock(dt);
+   if(p.climbing){
+     vx=vz=vy=0;
+     if(!moves.climb(dt,fb,lr))leaveRock();
+     locate();return
+   }
+   if(p.gliding||p.falling){
+     if(pressed('KeyE')){
+       p.gliding=p.falling=false;
+       riseTo(max(p.y+1.38,clearance(p.x,p.z)+.15),.67)
+     }else descend(dt,fb,lr);
+     return
+   }
+   const sprint=pressed('ShiftLeft')||pressed('ShiftRight')||pressed('Sprint');
    p.settle=max(0,(p.settle||0)-dt);
    if(p.flying&&(approach||lift)){
-     if(approach&&(abs(fb)+abs(lr)>.12||pressed('KeyE')||pressed('Space')))abortLanding();
+     if(approach&&(!approach.recovery&&(abs(fb)+abs(lr)>.12||pressed('Space'))||pressed('KeyE')))abortLanding();
      transfer(dt);return
    }
    if(state.ride){
@@ -414,14 +554,25 @@ export function steps(data,world,p,state){
       p.crank=(p.crank+p.speed*dt*(vx<0?-1:1)*1.09)%(2*Math.PI);
       p.wave=max(0,p.wave-dt);state.boost=max(0,state.boost-dt);locate();return
    }
-   const mag=(p.flying?(sprint?52:20):state.mode==='shuttle'?(sprint?6.9:4.9):state.mode==='ball'?(sprint?10.8:6.7):state.inside?.id==='first'?(sprint?5:2.92):(sprint?(state.boost>0?13:9.6):4.9))/max(1,hypot(fb,lr));
+   const moving=hypot(fb,lr)>.06;
+   const run=state.mode||state.inside||p.flying?sprint:moves.run(dt,moving,sprint);
+   const top=p.flying?(run?52:20):state.mode==='shuttle'?(run?6.9:4.9):
+     state.mode==='ball'?(run?10.8:6.7):state.inside?.id==='first'?(run?5:2.92):
+     run?(state.boost>0?13:9.6):4.9;
+   const mag=top/max(1,hypot(fb,lr));
    const tangent=sin(p.yaw),normal=cos(p.yaw);
-   const f=1-Math.exp(-dt*(p.flying?6.1:18));
-   vx+=((lr*normal-fb*tangent)*mag-vx)*f;
-   vz+=((-fb*normal-lr*tangent)*mag-vz)*f;
+   const wx=(lr*normal-fb*tangent)*mag,wz=(-fb*normal-lr*tangent)*mag;
+   if(!p.flying&&!state.mode&&moves.grab(dt,wx,wz)){
+     vx=vz=vy=elapsed=grace=jumpQueue=sailBuffer=0;locate();return
+   }
+   const burst=moves.surge(dt,wx,wz);
+   const response=p.flying?6.1:burst?37:state.mode?18:p.air?(moving?5.4:2.8):moving?15:21;
+   const f=-Math.expm1(-dt*response);
+   vx+=((burst?burst[0]:wx)-vx)*f;
+   vz+=((burst?burst[1]:wz)-vz)*f;
    const ox=p.x,oz=p.z;
    if(p.flying){
-     const ascent=max(pressed('KeyE'),pressed('Space'))-pressed('KeyQ');
+     const ascent=pressed('KeyE')-pressed('KeyQ');
      const px=math.clamp(p.x+vx*dt,west+2,east-2),pz=math.clamp(p.z+vz*dt,north+2,south-2);
      const ground=clearance(px,pz),floor=clearance(p.x,p.z);
      // Start braking before reaching a roof, the ground or the altitude limit.
@@ -464,12 +615,29 @@ export function steps(data,world,p,state){
      p.wings=1;p.glideSpeed=hypot(vx,vz);p.base=p.y;p.dir=p.yaw;p.speed=hypot(vx,vz,vy);p.wave=max(0,p.wave-dt);
      locate();return;
    }
-   if(p.air>0||vy>0){vy-=dt*17;p.air=max(0,p.air+vy*dt);if(!p.air)vy=0}
+   grace=max(0,grace-dt);jumpQueue=max(0,jumpQueue-dt);
+   if(p.air>0||vy>0){
+     elapsed+=dt;
+     const gravity=vy>0?(pressed('Space')?17.25:elapsed>.09?24.5:18):20.45;
+     const fall=max(-24,vy-gravity*dt);
+     p.air=max(0,p.air+(vy+fall)*.5*dt);vy=fall;
+     if(!p.air){
+       if(vy< -2)p.settle=.31;
+       vy=elapsed=grace=0;
+       if(jumpQueue>0)startJump()
+     }
+   }
    const steps=max(1,Math.ceil(dt*hypot(vx,vz)/.13));
    function attempt(x,z){
      if(state.fence&&(x<state.fence[0]||x>state.fence[1]||z<state.fence[2]||z>state.fence[3]))return;
      const next=land(x,z,p.base);
-     if(abs(next-p.base)>.34||blocked(x,z,next,.286))return;
+     const ledge=moves.shelf(p.x,p.z);
+     const leaving=ledge&&next<p.base-.34;
+     if(!leaving&&abs(next-p.base)>.34||blocked(x,z,next,.286))return;
+     if(leaving){
+       if(!p.air){grace=.128;elapsed=.0001}
+       p.air+=p.base-next
+     }
      p.x=x;p.z=z;p.base=next;
    }
    for(let i=0;i<steps;i++){
@@ -487,13 +655,19 @@ export function steps(data,world,p,state){
    p.wave=max(0,p.wave-dt);state.boost=max(0,state.boost-dt);
    p.y=p.base+p.air;
    locate();
+   if(sailBuffer){
+     sailBuffer=max(0,sailBuffer-dt);
+     if(!p.air||vy<0||state.inside)sailBuffer=0;
+     else if(p.air>.22&&elapsed>.045){sailBuffer=0;jump()}
+   }
  }
  function camera(){
    const c=world.camera;
+   const actionLens=state.fp||state.mode||state.photoFov||state.reduceMotion?0:4.1*p.dash+2.4*p.spread+1.6*unit((p.speed-5)/5);
    const requestedFov=state.mode==='ball'&&state.fp?79:state.mode==='shuttle'&&state.fp?80:
      state.mode==='shuttle'&&c.aspect<.92?76:
        (state.photoFov&&state.fp?Math.min(103,state.photoFov+Math.max(0,.462-c.aspect)*75):
-          state.fp&&!p.seated&&!state.mode?math.clamp((state.eyeFov||69)+max(0,1-c.aspect)*12,54,92):61);
+          state.fp&&!p.seated&&!state.mode?math.clamp((state.eyeFov||69)+max(0,1-c.aspect)*12,54,92):61)+actionLens;
    if(priorFp!==state.fp){priorFp=state.fp;atRest();p.handReach=1}
    // Ease away from wide and long photo lenses when walking out of a frame.
    const ease=!state.mode&&!state.photoFov&&Math.abs(c.fov-requestedFov)>.08;
@@ -504,9 +678,11 @@ export function steps(data,world,p,state){
      c.lookAt(-241,9,-90);c.updateMatrixWorld();return false;
    }
    const pitch=p.pitch,dx=sin(p.yaw),dz=cos(p.yaw);
+   // Reframe for vertical movement. Keep both feet above the touch bar.
+   frameWall+=(Number(!!p.climbing)-frameWall)*(-Math.expm1(-lastStep*8));
    if(p.flying){
      let len=0;const f=cos(pitch),blend=p.wings??1;
-     const reach=mix(zoom,8.39,blend),dy=mix(-sin(pitch)*.89+.174,-sin(pitch)+.131,blend);
+     const reach=mix(zoom,8.39+Math.max(0,.59-c.aspect)*12*p.spread,blend),dy=mix(-sin(pitch)*.89+.174,-sin(pitch)+.131,blend);
      const eye=p.y+mix(1.614,1.58,blend);
      if(!state.fp)for(let j=.14;j<=reach+.141;j+=.14){
         const d=min(j,reach),cx=p.x+dx*d*f,cz=p.z+dz*d*f,y=eye+d*dy;
@@ -563,14 +739,14 @@ export function steps(data,world,p,state){
    const impact=Math.sin(Math.PI*(p.settle||0)/.31);
    let y0=p.y+(state.ride?1.621:1.614)-.045*impact;
    if(visible){
-     const reach=state.inside?min(zoom,4.4):zoom;
+     const reach=state.inside?min(zoom,4.4):zoom+.35*p.dash;
      const dy=-sin(pitch)*.89+(state.inside?.092:.174),f=cos(pitch);
      // Find clearance with a short march and refine the last interval.
      // Only the outbound boom is damped so that no frame crosses a wall.
      const ceiling=state.inside?.id==='gym'?9:state.inside?.id==='auditorium'?7.2:3.63;
      const test=j=>{
        const yy=y0+j*dy,cx=p.x+j*dx*f,cz=p.z+j*dz*f;
-       return yy>=p.base+.19&&!(yy>p.base+ceiling&&(state.inside||indoor(cx,cz,p.base)))&&!blocked(cx,cz,yy,.17,true)&&abs(land(cx,cz,p.base)-p.base)<=1.24
+       return yy>=p.base+.19&&!(yy>p.base+ceiling&&(state.inside||indoor(cx,cz,p.base)))&&!blocked(cx,cz,yy,.17,true)&&(p.climbing||moves.shelf(p.x,p.z)||p.air>.1||abs(land(cx,cz,p.base)-p.base)<=1.24)
      };
      let t=0;
      for(let j=.14;j<reach+.142;j+=.142){
@@ -584,11 +760,11 @@ export function steps(data,world,p,state){
      t=arm(t,'walk');
      visible=showBody;
      c.position.set(p.x+t*dx*f,y0+t*dy,p.z+t*dz*f);
-     c.rotation.set(pitch-.01*min(1,t/2),p.yaw,0,'YXZ');
+     c.rotation.set(pitch-(.01+.117*frameWall+(c.aspect>1.97?.041:0))*min(1,t/2),p.yaw,0,'YXZ');
    }else{
      arm(0,'eye');
      const walk=!state.mode&&!state.ride&&!state.photoFov;
-     const headY=walk?followStep(p.base)+p.air+1.614-.021*impact:y0;
+     const headY=walk?(p.air||p.climbing?p.y:followStep(p.base))+1.614-(state.steady?0:.022)*impact:y0;
      const sway=(walk&&!state.steady&&!p.air)?.009*sin(pace*1.16)*min(1,p.speed/3):0;
      c.position.set(p.x,headY+sway,p.z);
      let room=1;
@@ -606,5 +782,5 @@ export function steps(data,world,p,state){
    c.updateMatrixWorld();
    return visible;
  }
- return {keys,move,cancelLook,reset,tick,camera,blocked,land,fly,locate,clearance,landingTarget,jump(){if(p.air<=0&&!p.flying&&!state.desk&&!state.ride&&!state.seatMeal)vy=state.inside?.id==='first'?3.62:5.9},scroll(y){zoom=math.clamp(zoom+y*.004,2.1,8.9)}};
+ return {keys,move,cancelLook,reset,tick,camera,blocked,land,fly,locate,clearance,landingTarget,jump,dash,drop,cliff:moves.nearby,scroll(y){zoom=math.clamp(zoom+y*.004,2.1,8.9)}};
 }

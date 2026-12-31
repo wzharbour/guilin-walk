@@ -78,14 +78,18 @@ function ring(c, pts, fill, stroke, width = .9) {
   if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}
 }
 
-function paint(data) {
+function paint(data,focus=null) {
   const atlas = document.createElement('canvas');
-  atlas.width = (EAST - atlasLeft + 334) * density;
-  atlas.height = (SOUTH - atlasTop + 230) * density;
+  atlas.width = focus?1600:(EAST - atlasLeft + 334) * density;
+  atlas.height = focus?900:(SOUTH - atlasTop + 230) * density;
   const c = atlas.getContext('2d', {alpha:false});
   c.fillStyle = '#f7f1dc'; c.fillRect(0,0,atlas.width,atlas.height);
-  c.scale(density,density);
-  c.translate(-atlasLeft,-atlasTop);
+  if(focus){
+    c.translate(800,450);c.scale(focus.s,focus.s);
+    c.translate(-focus.mx,-focus.mz)
+  }else{
+    c.scale(density,density);c.translate(-atlasLeft,-atlasTop)
+  }
   c.lineCap=c.lineJoin='round';
   for(let x=-1350;x<970;x+=25)path(c,[[x,-850],[x,650]],'#e8e5ce',.48);
   for(let z=-850;z<655;z+=25)path(c,[[-1350,z],[960,z]],'#e8e5ce',.48);
@@ -215,6 +219,18 @@ function paint(data) {
     path(c,ridge,'#f9c195',.65);
     rect(c,l,t,bw,bd,.32,null,'#fff1d4',.89);
   }
+  // Walkable deck outlines and the same ledges used by the physics step.
+  for(const [x,z,w,d,h,a=0] of data.decks||[]){
+    c.save();c.translate(x,z);c.rotate(-a);rect(c,-w/2,-d/2,w,d,.35,'#c89864','#f3d6a5',.78);c.restore()
+  }
+  for(const {x,z,w,d} of data.scrambles||[]){
+    rect(c,x-w/2,z-d/2,w,d,1.43,'#99694a','#fcdfb1',1);
+    path(c,[[x-w*.39,z+1],[x-w*.12,z-1.7],[x+w*.3,z+1]],'#f8db9a',1.32)
+  }
+  for(const x of [-82.9,-77.1])path(c,[[x,-420],[x,-502]],'#655e4f',1.38);
+  for(const [x,z] of [[-59,-520],[-146,-542],[-107,-548],[135,-305],[284,-329],[451,-302]]){
+    ring(c,Array.from({length:6},(_,i)=>[x+4.56*Math.cos(i*TAU/6),z+4.56*Math.sin(i*TAU/6)]),'#816051','#ead2ac',1.08)
+  }
   c.restore();
   return atlas;
 }
@@ -246,20 +262,27 @@ function pointIcon(c,x,y,active=false,r=9){
   ellipse(c,x,y,r,r,active?GOLD:SKY);
   if(active)ellipse(c,x,y,r+7,r+7,null,SKY,2);
 }
-function mapKey(c,scale){
+function mapKey(c,scale,section){
   compass(c,1497,111,1.25);
   c.save();
   // Frame and key stay outside the projected area so no streets are hidden.
+  if(section){
+    const w=188+section.length*26;
+    rect(c,34,36,w,62,20,'#fffbeafa','#b4bea2',1.4);
+    text(c,'冬日街拍　/　'+section,34+w/2,67,25,INK,null,700)
+  }else{
   const legend=[[211,'集章点'],[264,'地标'],[317,'公交站']];
   rect(c,29,177,161,176,23,'#fffbeaef','#b4bea2',1.6);
   badge(c,67,211,1,false,false,true);
   pointIcon(c,67,264,false,11);
   stopIcon(c,67,317,1.2);
   for(const [y,s]of legend)text(c,s,134,y,23,INK);
-  const left=48,end=left+100*scale;
+  }
+  const length=scale>7?10:scale>3?25:scale>1.8?50:100;
+  const left=48,end=left+length*scale;
   path(c,[[left,806],[left,817],[end,817],[end,806]],INK,3);
   path(c,[[(left+end)/2,811],[(left+end)/2,817]],INK,3);
-  text(c,'100 米',(left+end)/2,787,22,INK);
+  text(c,length+' 米',(left+end)/2,787,22,INK,PAPER);
   rect(c,1245,859,336,34,9,'#fffbe8f3');
   c.font='500 21px Arial,sans-serif';c.fillStyle='#274e49';
   c.textAlign='right';c.textBaseline='middle';c.fillText('© OpenStreetMap contributors',1562,876);
@@ -342,13 +365,37 @@ function arrange(c,anchors,blocked,softPoints){
 
 export function makeMap(data) {
   const atlas=paint(data);
-  return function draw(canvas,player,peers,collected,target,mini=false,wide=false,group=null){
+  // One high-resolution crop at a time. On small screens the captions are
+  // offset by the same decluttering pass as the main landmark pins.
+  const photoIds=data.winterStops||[];
+  const districts=new Map();
+  for(const p of data.pois||[])if(p.winter){
+    if(!districts.has(p.winter))districts.set(p.winter,[]);
+    districts.get(p.winter).push(p)
+  }
+  const sections=[...districts.keys()];
+  let crop=null;
+  function detail(name){
+    if(crop?.name===name)return crop;
+    const items=districts.get(name);
+    const xs=items.map(p=>p.x),zs=items.map(p=>p.z);
+    const l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...zs),b=Math.max(...zs);
+    const s=Math.min(11.2,871/(r-l||1),532/(b-t||1));
+    crop={name,mx:(l+r)/2,mz:(b+t)/2,s};
+    crop.layer=paint(data,crop);
+    return crop
+  }
+  return function draw(canvas,player,peers,collected,target,mini=false,wide=false,group=null,allChapters=false){
     const c=canvas.getContext('2d');
     const width=mini?380:1600,height=mini?380:900;
     const sx=canvas.width/width,sy=canvas.height/height;
-    const mx=mini?player.x:wide?(WEST+EAST)/2:-107;
-    const mz=mini?player.z:wide?(NORTH+SOUTH)/2:-14;
-    const s=mini?1.87:wide?.755:1.125;
+    const choice=!mini&&data.pois.find(p=>p.id===target);
+    const garden=choice?.park,chapter=choice?.winter;
+    const focus=chapter&&!allChapters?detail(chapter):null;
+    const eastPark=garden==='kangjian';
+    const mx=mini?player.x:focus?focus.mx:chapter?-171:garden?(eastPark?293:-103):wide?(WEST+EAST)/2:-130;
+    const mz=mini?player.z:focus?focus.mz:chapter?-249:garden?(eastPark?-318:-516):wide?(NORTH+SOUTH)/2:-72;
+    const s=mini?1.87:focus?focus.s:chapter?1.247:garden?(eastPark?2.287:2.93):wide?.755:.978;
     const X=x=>(x-mx)*s+width/2;
     const Y=z=>(z-mz)*s+height/2;
     const hits=[];
@@ -357,14 +404,25 @@ export function makeMap(data) {
     c.save();
     c.setTransform(sx,0,0,sy,0,0);
     c.lineCap=c.lineJoin='round';c.imageSmoothingEnabled=true;
-    c.drawImage(atlas,(mx-width/(2*s)-atlasLeft)*density,(mz-height/(2*s)-atlasTop)*density,
+    if(focus)c.drawImage(focus.layer,0,0);
+    else c.drawImage(atlas,(mx-width/(2*s)-atlasLeft)*density,(mz-height/(2*s)-atlasTop)*density,
       width*density/s,height*density/s,0,0,width,height);
     const others=peers.map(p=>({x:X(p.x),y:Y(p.z),color:p.color}));
     const me={x:X(player.x),y:Y(player.z)};
     const mapPoint=(p,i)=>({id:p.id,name:p.name,x:X(p.x),y:Y(p.z),n:i+1,active:p.id===target,done:collected.has(p.id)});
-    const anchors=data.sites.map(mapPoint);
-    const extras=(data.pois||[]).filter(p=>!p.storefront||p.id===target||!mini&&group?.has(p.id)).map((p,i)=>{
+    const anchors=garden||chapter?[]:data.sites.map(mapPoint);
+    const extras=(data.pois||[]).filter(p=>{
+      if(garden)return p.park===garden;
+      if(chapter)return !!p.winter&&(focus?p.winter===chapter:
+        p.winter===chapter?p.id===target:districts.get(p.winter)[0].id===p.id);
+      if(p.winter)return p.id===target;
+      return mini||!p.park||p.id===p.park
+    }).filter(p=>!p.storefront||p.id===target||!mini&&group?.has(p.id)).map((p,i)=>{
       const pt={...mapPoint(p,i),poi:true,photo:p.photo,category:p.category};
+      if(chapter){
+        pt.name=focus?String(photoIds.indexOf(p.id)+1).padStart(2,'0')+'　'+p.name.split(' · ').at(-1)
+          :String(sections.indexOf(p.winter)+1).padStart(2,'0')+'　'+p.winter;
+      }
       // The two arrival views face the gate from across the avenue. On the
       // overview mark the physical entrance instead of the viewpoint.
       if(!mini&&p.id==='gate')pt.x=X(-19);
@@ -401,15 +459,16 @@ export function makeMap(data) {
       }
       text(c,'N',213,occupiedNorth?83:29,28,INK,PAPER,800);
     }else{
-      mapKey(c,s);
+      mapKey(c,s,chapter&&(focus?chapter:'六段总览'));
       const primary=extras.filter(p=>p.active);
       const passive=extras.filter(p=>!p.active);
       const groupPins=passive.filter(p=>group?.has(p.id)&&!p.photo);
       const anchorPins=group?.size&&!anchors.some(p=>p.active)?[]:anchors;
       const othersTiny=anchorPins.length?[]:anchors;
-      const feature=groupPins.length<=8?groupPins:[];
+      const feature=garden||chapter?passive:[...(groupPins.length<=8?groupPins:[]),...passive.filter(p=>(p.id==='guilin'||p.id==='kangjian')&&!groupPins.includes(p))];
       const dots=passive.filter(p=>!feature.includes(p));
-      const {pins,clear,reserve}=arrange(c,[...primary,...anchorPins,...feature],[me,...others],[...dots,...stops]);
+      const {pins,clear,reserve}=arrange(c,[...primary,...anchorPins,...feature],
+        chapter?[me,...others,{x:1350,y:795},{x:1435,y:795},{x:1528,y:795}]:[me,...others],[...dots,...stops]);
       for(const p of othersTiny){
         badge(c,p.x,p.y,p.n,false,p.done,true);
         add(p,{l:p.x-16,r:p.x+16,t:p.y-16,b:p.y+16})
@@ -430,9 +489,12 @@ export function makeMap(data) {
       print('冠生园路',315,-198,22,'#735d43',.014);
       print('钦州南路',-357,319,22,'#735d43',-.119);
       print('虹漕南路',-624,-41,22,'#735d43',1.54);
-      print('康健园',195,-297,22,'#487557');
-      if(wide){
-        print('桂林公园',-87,-583,24,'#416747',0,true);
+      if(garden){
+        print(eastPark?'康 健 园':'桂 林 公 园',eastPark?292:-80,eastPark?-458:-643,33,'#275948',0,true);
+        print(eastPark?'康 健 路':'漕 宝 路',eastPark?143:-188,eastPark?-443:-600,21,'#735d43',eastPark?-.032:-.374)
+      }
+      if(wide&&!chapter){
+        if(!garden)print('桂花林',-87,-583,21,'#416747');
         print('市委党校',-833,-46,23,'#71513e',0,true);
         print('上师大新村',-148,184,22,'#71513e',0,true);
         print('创业园',-510,265,21,'#71513e',0,true)

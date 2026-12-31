@@ -3,7 +3,7 @@
 export function roadway(data, timetable=null){
   const {min,max,sqrt,abs}=Math;
   const cars=[];
-  const cycle=32,controllers=[-219,-85,284];
+  const cycle=32,controllers=[-489.5,-219,-85,284];
   const crossings=[],buses=[];
   const dwell=7.2;
   const smooth=t=>{t=max(0,min(1,t));return t*t*(3-2*t)};
@@ -25,7 +25,7 @@ export function roadway(data, timetable=null){
   function ready(){
     // A GLB reader is free to return meshes in any order.
     cars.sort((a,b)=>a.x-b.x||a.z-b.z);
-    key=JSON.stringify([data.stops,cars.map(c=>[c.x,c.z,c.rate])]);
+    key=JSON.stringify([controllers,data.stops,cars.map(c=>[c.x,c.z,c.rate])]);
     // There is no overtaking. Keep the same car ahead when the lane wraps.
     for(const c of cars){
       c.v=c.rate;c.prevZ=c.z;

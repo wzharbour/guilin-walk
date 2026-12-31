@@ -120,12 +120,12 @@ def underTrees():
     r=Random(2657)
     group('香樟林荫路 · 柏油与薄荷绿步道',campusZone,'path')
     flat('#494b51',x,-177.661,8.257,187.992,.058)
-    cross=[-272,-217.68,-173.4,-155.638,-80.105]
+    cross=[-272,-217.68,-173.4,-150.08,-80.105]
     for j in range(43):
         z=-267+j*4.317
         if min(abs(z-t) for t in cross)<4.727:continue
         flat('#deb456',x,z,.116,1.698,.079)
-    for j in [-222.983,-161.141,-149.91,-86.669]:
+    for j in [-222.983,-161.141,-155.47,-86.669]:
         for i in range(-5,6):
             flat('#e1e0ce',x+i*.728,j,.38,2.824,.087)
     for s in (-1,1):
@@ -150,7 +150,7 @@ def underTrees():
             if length>12:
                 manhole(x+2.697*s,(a+b)*.5+1.139*s,.073)
                 bikeMark(x+2.242*s,(a+b)*.5-3.779*s,s)
-    for z,w in [(-217.55,6.14),(-173.7,4.485),(-155.9,6.187)]:
+    for z,w in [(-217.55,6.14),(-173.7,4.485),(-150.08,6.66)]:
         flat('#484b4f',x-8.611,z,9.111,w,.051)
         if z>-180:flat('#47494d',x+8.457,z,8.955,w,.053)
     group('香樟林荫路 · 枝桠与灯杆',campusZone,'metal')
@@ -158,6 +158,9 @@ def underTrees():
         for j,z in enumerate([-262,-252,-243,-234,-225,-211,-201,-192,-182,-164,-147,-138,-129,-120,-111,-102,-93,-86.67]):
             xx=x+s*(6.814+r.uniform(-.18,.178))
             if s<0 and -205.1<z<-179.85:continue
+            if -154<z<-117:
+                if j%3==2:squareLamp(x+s*4.615,z+2.131,pi if s<0 else 0,4.247)
+                continue
             plant4(xx,z+(r.uniform(.6,1.291) if s<0 else -.314),'香樟',r.uniform(1.059,1.209))
             if j%3==2:squareLamp(x+s*4.615,z+2.131,pi if s<0 else 0,4.247)
     group('香樟林荫路 · 道路停车带与车位线',campusZone,'metal')
@@ -168,7 +171,7 @@ def underTrees():
             flat('#d6d6ca',xx-1.009,z+s*2.391,.086,.784,.083)
         if j!=3:car(xx,z,1,[1,6,0,7,5,0][j],.069)
     # Independent wayfinding supports with a cream top and a jade lower face.
-    for z in [-150.533,-89.366,-222.956]:
+    for z in [-145.026,-89.366,-222.956]:
         xx=x-5.47
         f=Front(xx,z,-.29)
         f.b('#76766c',0,.957,0,.942,1.909,.243)

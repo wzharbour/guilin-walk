@@ -32,7 +32,7 @@ export function foley(){
  }
  function frame(dt,p,s){
    if(!on||!audio||s.panel||!s.active)return;
-   const air=p.air>.04||p.flying;
+   const air=p.air>.04||p.flying||p.climbing;
    const wood=false;
    if(!air&&!p.flying&&!p.seated){
      remaining-=p.speed*dt;

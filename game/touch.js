@@ -24,11 +24,19 @@ export function touchControls(view,control,state,p,rotate){
     const btn=$(id);btn.onpointerdown=e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);control.keys.add(key)};
     btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=()=>control.keys.delete(key)
  }
+ const sprint=$('dashTouch');
+ sprint.onpointerdown=e=>{
+   e.preventDefault();sprint.setPointerCapture(e.pointerId);
+   if(p.climbing)control.drop();
+   else if(p.flying)control.jump();
+   else{control.keys.add('Sprint');control.dash()}
+ };
+ sprint.onpointerup=sprint.onpointercancel=sprint.onlostpointercapture=()=>control.keys.delete('Sprint');
  const brake=$('jumpTouch');
  brake.onpointerdown=e=>{
    e.preventDefault();
-   if(state.ride){brake.setPointerCapture(e.pointerId);control.keys.add('Space')}
-   else if(!state.mode&&!p.flying)control.jump()
+   brake.setPointerCapture(e.pointerId);control.keys.add('Space');
+   if(!state.ride&&!state.mode&&!p.flying)control.jump()
  };
  brake.onpointerup=brake.onpointercancel=brake.onlostpointercapture=()=>control.keys.delete('Space');
  view.addEventListener('pointerdown',e=>{

@@ -42,7 +42,8 @@ export function publicCampus({net,state,p,updatePeer,leave,status,setDoor,toast}
  function snapshot(){
    const time=performance.now();
    events=events.filter(a=>a.when>time-1580);
-   return {x:p.x,y:p.y,z:p.z,yaw:p.dir,speed:p.speed,color:p.color,action:p.wave>0?'wave':p.air>.05?'jump':'',
+   return {x:p.x,y:p.y,z:p.z,yaw:p.dir,speed:p.speed,color:p.color,look:p.look,action:p.climbing?'climb':p.gliding?'glide':p.falling?'fall':p.dash>.24?'dash':p.wave>0?'wave':p.air>.05?'jump':'',
+     ...(p.climbing?{grip:p.gripPhase,pull:p.pulling}:{}),
      mode:p.mode||'',bike:p.bike,tray:p.tray,flying:!!p.flying,
      ...(p.flying?{wings:p.wings,flare:p.flare,bank:p.bank,glideSpeed:p.glideSpeed}:{}),kick:p.kick,swing:p.swing,tap:p.tap,hand:p.hand,match:net.match,
      events:events.map(a=>a.payload)}
